@@ -305,8 +305,11 @@ async function saveProfile(id){
     upd.stav=st.value; const du=document.getElementById('editUmrtie').value; upd.datum_umrtia=(st.value==='už nežije'&&du)?du:null;
     const e1=document.getElementById('editEmail').value.trim().toLowerCase();
     const e2=document.getElementById('editEmail2').value.trim().toLowerCase();
-    if(e1&&e1!==(c.email||'').toLowerCase()) upd.email=e1;
-    if(e2) upd.email2=e2;
+    const zmenaE1=e1&&e1!==(c.email||'').toLowerCase();
+    if(zmenaE1||e2){
+      const rr=await db.rpc('admin_nastav_email',{p_id:String(id),p_email:zmenaE1?e1:'',p_email2:e2||''});
+      if(rr.error){ alert('Chyba pri ukladaní e-mailu: '+rr.error.message); return; }
+    }
   }
   const {error}=await db.from('classmates').update(upd).eq('id',id);
   if(error) alert('Chyba: '+error.message); else {alert('Uložené.'); closeModal(); await loadAll();}
