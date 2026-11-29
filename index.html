@@ -293,14 +293,21 @@ function openProfile(c){
   if(myRole==='navstevnik'){alert('Pre zobrazenie fotiek a profilov sa prosím prihláste.');return;}
   const dead=isDead(c);
   const canEdit=myRole==='Admin'||(myProfile&&myProfile.id===c.id);
-  document.getElementById('modalRoot').innerHTML='<div class="modal" onclick="if(event.target===this)closeModal()"><div><button class="x" onclick="closeModal()">×</button><h2>'+c.meno+' '+c.priezvisko+(dead?' <span class="ribbon">'+kriz(c)+'</span>':'')+'</h2><p><b>Vydatá:</b> '+(c['vydatá']||'-')+'</p><p><b>Sedel/a:</b> '+(c.sedenie||'-')+'</p>'+(dead?'<p><b>Úmrtie:</b> '+kriz(c)+'</p>':'')+(canSeeContact(c)?'<p><b>Email:</b> '+(c.email||'-')+'</p><p><b>Telefón:</b> '+(c.tel||'-')+'</p><p><b>Záľuby:</b> '+(c.zaluby||'-')+'</p>':'<p>Kontakty vidí len prihlásený spolužiak.</p>')+(canEdit?'<div style="border:1px solid #E8E2D8;border-radius:12px;padding:12px"><h3>Upraviť profil</h3>'+(myRole==='Admin'?'<label>Zosnulý/á (✝)</label><select id="editStav"><option value="živý" '+(c.stav==='živý'?'selected':'')+'>Nie</option><option value="už nežije" '+(isDead(c)?'selected':'')+'>Áno ✝</option></select><label>Dátum úmrtia (ak je známy)</label><input type="date" id="editUmrtie" value="'+(c.umrtie||'')+'">':'')+'<label>Záľuby</label><input id="editZaluby" value="'+(c.zaluby||'')+'"><label>Telefón</label><input id="editTel" value="'+(c.tel||'')+'"><button class="btn" onclick="saveProfile(\''+c.id+'\')">Uložiť</button></div>':'')+'</div></div>';
+  document.getElementById('modalRoot').innerHTML='<div class="modal" onclick="if(event.target===this)closeModal()"><div><button class="x" onclick="closeModal()">×</button><h2>'+esc(c.meno)+' '+esc(c.priezvisko)+(dead?' <span class="ribbon">'+kriz(c)+'</span>':'')+'</h2><p><b>Vydatá:</b> '+esc(c['vydatá']||'-')+'</p><p><b>Sedel/a:</b> '+esc(c.sedenie||'-')+'</p>'+(dead?'<p><b>Úmrtie:</b> '+kriz(c)+'</p>':'')+(canSeeContact(c)?'<p><b>Email:</b> '+esc(c.email||'-')+'</p><p><b>Telefón:</b> '+esc(c.tel||'-')+'</p><p><b>Záľuby:</b> '+esc(c.zaluby||'-')+'</p>':'<p>Kontakty vidí len prihlásený spolužiak.</p>')+(canEdit?'<div style="border:1px solid #E8E2D8;border-radius:12px;padding:12px"><h3>Upraviť profil</h3>'+(myRole==='Admin'?'<label>Zosnulý/á (✝)</label><select id="editStav"><option value="živý" '+(c.stav==='živý'?'selected':'')+'>Nie</option><option value="už nežije" '+(isDead(c)?'selected':'')+'>Áno ✝</option></select><label>Dátum úmrtia (ak je známy)</label><input type="date" id="editUmrtie" value="'+esc(c.umrtie||'')+'"><label>E-mail (podľa neho sa spolužiak dostane dnu)</label><input type="email" id="editEmail" value="'+esc(c.email||'')+'"><label>Druhý e-mail (nepovinný, nechaj prázdne, ak ho nemeníš)</label><input type="email" id="editEmail2" value="">':'')+'<label>Záľuby</label><input id="editZaluby" value="'+esc(c.zaluby||'')+'"><label>Telefón</label><input id="editTel" value="'+esc(c.tel||'')+'"><button class="btn" onclick="saveProfile(\''+c.id+'\')">Uložiť</button></div>':'')+'</div></div>';
 }
 function closeModal(){document.getElementById('modalRoot').innerHTML='';}
 async function saveProfile(id){
+  const c=CLASSMATES.find(x=>x.id===id)||{};
   const zaluby=document.getElementById('editZaluby').value, tel=document.getElementById('editTel').value;
   const upd={zaluby,telefon:tel};
   const st=document.getElementById('editStav');
-  if(st){ upd.stav=st.value; const du=document.getElementById('editUmrtie').value; upd.datum_umrtia=(st.value==='už nežije'&&du)?du:null; }
+  if(st){
+    upd.stav=st.value; const du=document.getElementById('editUmrtie').value; upd.datum_umrtia=(st.value==='už nežije'&&du)?du:null;
+    const e1=document.getElementById('editEmail').value.trim().toLowerCase();
+    const e2=document.getElementById('editEmail2').value.trim().toLowerCase();
+    if(e1&&e1!==(c.email||'').toLowerCase()) upd.email=e1;
+    if(e2) upd.email2=e2;
+  }
   const {error}=await db.from('classmates').update(upd).eq('id',id);
   if(error) alert('Chyba: '+error.message); else {alert('Uložené.'); closeModal(); await loadAll();}
 }
