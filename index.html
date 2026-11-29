@@ -125,7 +125,9 @@ body.anon [data-nav]{display:none}
 <section id="historia" class="hidden"><div class="card"><h2>História</h2><div id="historyList">Načítavam...</div>
 <div id="historyForm" class="hidden"><h3>Pridať minulú akciu (Editor / Admin)</h3><label>Dátum</label><input type="date" id="hDate"><label>Miesto</label><input id="hPlace"><label>Popis</label><textarea id="hDesc"></textarea><button class="btn" onclick="addHistory()">Pridať</button></div></div></section>
 <section id="nahrat" class="hidden"><div class="card"><h2>Nahrať fotky</h2><p>Jednoducho: vyber fotky, napíš názov albumu a komentár a stlač Uložiť. Môžeš vybrať aj viac fotiek naraz.</p>
-<label>Názov albumu (napr. Letná brigáda)</label><input id="albumName" list="albumList" placeholder="Napíš názov alebo vyber existujúci"><datalist id="albumList"></datalist>
+<label>Kategória (kam fotky patria)</label><select id="albumKat" onchange="fillAlbumNazov()"></select>
+<label>Album</label><select id="albumNazov"></select>
+<p style="font-size:13px;color:var(--mut)">Ak nenájdeš vhodný album, vyber kategóriu Mix a do komentára napíš, čoho sa fotky týkajú.</p>
 <label>Komentár k fotkám (napr. Fotky z letnej brigády 5.6.1978)</label><input id="photoNote" placeholder="Kedy a kde to bolo, kto na fotke je...">
 <label class="btn" style="display:inline-block;text-align:center;margin:10px 0">📷 VYBRAŤ FOTKY<input type="file" id="fileInput" accept="image/*" multiple style="display:none" onchange="previewFiles(this)"></label>
 <div class="grid" id="preview" style="grid-template-columns:repeat(auto-fill,minmax(90px,1fr))"></div>
@@ -186,7 +188,7 @@ async function loadSettings(){
 }
 function clearSettings(){['linkArchiv','linkAlbum'].forEach(id=>{const a=document.getElementById(id); if(a){a.href='#'; a.classList.add('hidden');}});}
 async function loadAll(){
-  loadSettings();
+  loadSettings(); loadAlbumy();
   if(!db) return;
   const badge=document.getElementById('dbStatus');
   try{
@@ -416,6 +418,22 @@ async function sendMsg(){
 function openMail(){const to=CLASSMATES.filter(c=>!isDead(c)&&c.email).map(c=>c.email).join(','); const subj=encodeURIComponent('Pozvánka: Stretnutie 4.B Vazovova 1979'); const body=encodeURIComponent('Milí spolužiaci,\n\nsrdečne vás pozývame na stretnutie 4.B - 20.06.2027 o 17:00, Reštaurácia Leberfinger, Bratislava.\n\nTešíme sa na vás!\n4.B Vazovova 1979'); window.location.href='mailto:?bcc='+encodeURIComponent(to)+'&subject='+subj+'&body='+body;}
 function openMaps(){const q=document.getElementById('evPlace')?.value||'Leberfinger, Bratislava'; window.open('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q),'_blank');}
 function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+let ALBUMY=[];
+async function loadAlbumy(){
+  if(!db||!myProfile) return;
+  const r=await db.from('albumy').select('kategoria,nazov').order('kategoria').order('nazov',{ascending:false});
+  ALBUMY=r.data||[];
+  const k=document.getElementById('albumKat'); if(!k) return;
+  const old=k.value;
+  const kats=[...new Set(ALBUMY.map(a=>a.kategoria))];
+  k.innerHTML=kats.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('');
+  if(old&&kats.indexOf(old)!==-1) k.value=old;
+  fillAlbumNazov();
+}
+function fillAlbumNazov(){
+  const k=document.getElementById('albumKat'), n=document.getElementById('albumNazov'); if(!k||!n) return;
+  n.innerHTML=ALBUMY.filter(a=>a.kategoria===k.value).map(a=>'<option value="'+esc(a.nazov)+'">'+esc(a.nazov)+'</option>').join('');
+}
 let GAL=[], GAL_URLS={}, GAL_SHOWN=60;
 function renderPhotos(){ loadGallery(); }
 async function loadGallery(){
@@ -484,8 +502,9 @@ async function uploadPhotos(){
   const inp=document.getElementById('fileInput'); const files=[...inp.files];
   const msg=document.getElementById('uploadMsg');
   if(!files.length){ msg.textContent='Najprv vyber fotky.'; return; }
-  const album=(document.getElementById('albumName').value||'').trim();
-  if(!album){ msg.textContent='Napíš názov albumu (napr. Letná brigáda).'; return; }
+  const kat=(document.getElementById('albumKat').value||'').trim(), naz=(document.getElementById('albumNazov').value||'').trim();
+  if(!kat||!naz){ msg.textContent='Najprv vyber kategóriu a album.'; return; }
+  const album=(kat===naz)?kat:(kat+' / '+naz);
   const popis=(document.getElementById('photoNote').value||'').trim();
   const autor=((myProfile.meno||'')+' '+(myProfile.priezvisko||'')).trim()||(currentUser?currentUser.email:'');
   const btn=document.getElementById('uploadBtn'); btn.disabled=true;
