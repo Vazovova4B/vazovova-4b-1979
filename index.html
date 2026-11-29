@@ -64,7 +64,6 @@ body.anon [data-nav]{display:none}
 <button onclick="show('trieda')" data-nav="trieda">Naša trieda</button>
 <button onclick="show('tabulka')" data-nav="tabulka">Tabuľka spolužiakov</button>
 <button onclick="show('historia')" data-nav="historia">História</button>
-<button onclick="show('nahrat')" data-nav="nahrat">Nahrať fotky</button>
 <button onclick="show('odkazy')" data-nav="odkazy">Odkazy</button>
 </div>
 <div class="wrap" style="padding-bottom:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -81,7 +80,6 @@ body.anon [data-nav]{display:none}
 <div class="row"><button class="btn" onclick="show('stretnutia')">Pozrieť stretnutia →</button><button class="btn2" onclick="show('trieda')">Nájsť spolužiaka</button></div>
 <p><b id="countClass">37</b> spolužiakov &nbsp;•&nbsp; <b>10</b> učiteľov &nbsp;•&nbsp; <b>348+</b> fotiek v archíve</p></div>
 <div class="card"><h2>Najbližšie stretnutie</h2><div id="nextEvent">Načítavam...</div></div>
-<div class="card"><h2>Posledné fotky</h2><p style="font-size:13px;color:var(--mut)">Najnovšie fotky pridané na stránku.</p><div class="grid" id="lastPhotos"></div></div>
 </section>
 <section id="login"><div class="card"><h2>Prihlásenie</h2>
 <p id="loginInfo" style="font-size:13px;color:var(--mut)"></p>
@@ -116,7 +114,8 @@ body.anon [data-nav]{display:none}
 <p>Náš archív: 15 GB na Google Drive</p>
 <div class="row"><a id="linkArchiv" class="btn hidden" style="text-decoration:none" href="#" target="_blank" rel="noopener">Otvoriť hlavný archív v Google Drive</a>
 <a id="linkAlbum" class="btn2 hidden" style="text-decoration:none" href="#" target="_blank" rel="noopener">Otvoriť album 13.11.2026</a></div>
-<h3>Fotky zo stránky</h3><div id="gallery"></div></div></section>
+<a id="linkMix" class="btn2 hidden" style="text-decoration:none;margin-top:10px;display:inline-block" href="#" target="_blank" rel="noopener">Nahrať fotky do priečinka Mix</a>
+<p style="font-size:13px;color:var(--mut)">Fotky môžeš nahrať do priečinka Mix (potrebuješ Google účet) alebo ich pošli cez WhatsApp.</p></div></section>
 <section id="trieda" class="hidden"><div class="card"><h2>Naša trieda</h2>
 <p><b>Virtuálna trieda:</b> vidíš, kto kde sedel. Klikni na hlavu spolužiaka, otvorí sa jeho profil.</p>
 <input id="searchSeat" placeholder="Hľadaj meno" oninput="renderSeats()"><div id="virtual"></div>
@@ -124,17 +123,6 @@ body.anon [data-nav]{display:none}
 <section id="tabulka" class="hidden"><div class="card"><h2>Tabuľka spolužiakov</h2><p id="tableNote"></p><input placeholder="Hľadaj meno..." oninput="renderTable(this.value)"><div style="overflow:auto"><table><thead><tr><th>Meno</th><th>Priezvisko</th><th>Vydatá</th><th>Sedenie</th><th>Kontakt</th></tr></thead><tbody id="tbody"></tbody></table></div></div></section>
 <section id="historia" class="hidden"><div class="card"><h2>História</h2><div id="historyList">Načítavam...</div>
 <div id="historyForm" class="hidden"><h3>Pridať minulú akciu (Editor / Admin)</h3><label>Dátum</label><input type="date" id="hDate"><label>Miesto</label><input id="hPlace"><label>Popis</label><textarea id="hDesc"></textarea><button class="btn" onclick="addHistory()">Pridať</button></div></div></section>
-<section id="nahrat" class="hidden"><div class="card"><h2>Nahrať fotky</h2><p>Jednoducho: vyber fotky, napíš názov albumu a komentár a stlač Uložiť. Môžeš vybrať aj viac fotiek naraz.</p>
-<label>Kategória (kam fotky patria)</label><select id="albumKat" onchange="fillAlbumNazov()"></select>
-<label>Album</label><select id="albumNazov"></select>
-<p style="font-size:13px;color:var(--mut)">Ak nenájdeš vhodný album, vyber kategóriu Mix a do komentára napíš, čoho sa fotky týkajú.</p>
-<label>Komentár k fotkám (napr. Fotky z letnej brigády 5.6.1978)</label><input id="photoNote" placeholder="Kedy a kde to bolo, kto na fotke je...">
-<label class="btn" style="display:inline-block;text-align:center;margin:10px 0">📷 VYBRAŤ FOTKY<input type="file" id="fileInput" accept="image/*" multiple style="display:none" onchange="previewFiles(this)"></label>
-<div class="grid" id="preview" style="grid-template-columns:repeat(auto-fill,minmax(90px,1fr))"></div>
-<p id="uploadMsg" style="font-size:14px"></p>
-<button class="btn" id="uploadBtn" onclick="uploadPhotos()">Uložiť fotky</button>
-<p style="font-size:13px;color:var(--mut)">Fotky sa pred nahraním zmenšia, aby sa nahrali rýchlo. Vidia ich len prihlásení spolužiaci.</p>
-<h3>Moje fotky</h3><p style="font-size:13px;color:var(--mut)">Tu vidíš, čo si už nahral(a). Chybnú fotku môžeš zmazať.</p><div id="moje"></div></div></section>
 <section id="odkazy" class="hidden"><div class="card"><h2>Odkazy</h2><p>Zosnulí (✝) sa automaticky nezobrazujú v príjemcoch.</p>
 <div class="row"><a class="btn2" style="text-decoration:none" href="https://facebook.com" target="_blank" rel="noopener">Facebook</a><a class="btn2" style="text-decoration:none" href="https://instagram.com" target="_blank" rel="noopener">Instagram</a><a class="btn2" style="text-decoration:none" href="https://youtube.com" target="_blank" rel="noopener">YouTube</a><a class="btn2" style="text-decoration:none" href="https://whatsapp.com" target="_blank" rel="noopener">WhatsApp</a></div>
 <h3>Napísať odkaz</h3><div id="recipients" style="max-height:180px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:10px"></div>
@@ -180,13 +168,13 @@ async function loadSettings(){
   try{
     const r=await db.from('nastavenia').select('kluc,hodnota');
     const m={}; (r.data||[]).forEach(x=>{m[x.kluc]=x.hodnota;});
-    [['linkArchiv','archiv_url'],['linkAlbum','album_url']].forEach(([id,k])=>{
+    [['linkArchiv','archiv_url'],['linkAlbum','album_url'],['linkMix','mix_url']].forEach(([id,k])=>{
       const a=document.getElementById(id); if(!a) return;
       if(m[k]){a.href=m[k]; a.classList.remove('hidden');} else {a.href='#'; a.classList.add('hidden');}
     });
   }catch(e){}
 }
-function clearSettings(){['linkArchiv','linkAlbum'].forEach(id=>{const a=document.getElementById(id); if(a){a.href='#'; a.classList.add('hidden');}});}
+function clearSettings(){['linkArchiv','linkAlbum','linkMix'].forEach(id=>{const a=document.getElementById(id); if(a){a.href='#'; a.classList.add('hidden');}});}
 async function loadAll(){
   loadSettings(); loadAlbumy();
   if(!db) return;
