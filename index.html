@@ -53,6 +53,7 @@ input,select,textarea{width:100%;padding:10px;border:1px solid var(--line);borde
 .chip.sel{outline:3px solid #C0392B}
 .chip{display:inline-block;border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 10px;margin:3px;font-size:13px;cursor:pointer}
 body.anon [data-nav]{display:none}
+.nav a.navlink{border:1px solid var(--line);background:#fff;padding:8px 12px;border-radius:999px;cursor:pointer;font-weight:600;text-decoration:none;color:inherit;font-family:Arial,sans-serif;font-size:13.3333px}
 @media(max-width:640px){h1{font-size:32px}}
 </style></head>
 <body>
@@ -60,7 +61,8 @@ body.anon [data-nav]{display:none}
 <span style="flex:1"></span>
 <button onclick="show('domov')" class="active" data-nav="domov">Domov</button>
 <button onclick="show('stretnutia')" data-nav="stretnutia">Stretnutia</button>
-<button onclick="show('galeria')" data-nav="galeria">Galéria</button>
+<a id="navFotky" class="navlink hidden" data-nav="fotky" href="#" target="_blank" rel="noopener">Fotky</a>
+<a id="navNahrat" class="navlink hidden" data-nav="nahrat-gd" href="#" target="_blank" rel="noopener" title="Potrebuješ Google účet. Bez neho pošli fotky cez WhatsApp.">Nahrať fotky</a>
 <button onclick="show('trieda')" data-nav="trieda">Naša trieda</button>
 <button onclick="show('tabulka')" data-nav="tabulka">Tabuľka spolužiakov</button>
 <button onclick="show('historia')" data-nav="historia">História</button>
@@ -78,8 +80,10 @@ body.anon [data-nav]{display:none}
 <h1>4.B — Vazovova<br><span style="color:var(--sage)">1979</span></h1>
 <p>Digitálny triedny album pre spolužiakov, ktorí sa stále stretávajú. Spomienky, fotografie, plány a všetky cesty späť k sebe.</p>
 <div class="row"><button class="btn" onclick="show('stretnutia')">Pozrieť stretnutia →</button><button class="btn2" onclick="show('trieda')">Nájsť spolužiaka</button></div>
-<p><b id="countClass">37</b> spolužiakov &nbsp;•&nbsp; <b>10</b> učiteľov &nbsp;•&nbsp; <b>348+</b> fotiek v archíve</p></div>
+<p><b id="countClass">37</b> spolužiakov &nbsp;•&nbsp; <b>10</b> učiteľov &nbsp;•&nbsp; <b>348+</b> fotiek v archíve</p>
+<p style="font-size:13px;color:var(--mut)">Menu <b>Fotky</b> otvorí náš archív na Google Drive. Fotky môžeš pridať cez <b>Nahrať fotky</b> (potrebuješ Google účet) alebo ich pošli cez WhatsApp.</p></div>
 <div class="card"><h2>Najbližšie stretnutie</h2><div id="nextEvent">Načítavam...</div></div>
+<div class="card hidden" id="newestAlbum"><h2>Najnovší album fotiek</h2><p id="newestAlbumName" style="margin:0 0 10px"></p><a id="newestAlbumLink" class="btn" style="text-decoration:none;display:inline-block" href="#" target="_blank" rel="noopener">Otvoriť na Google Drive</a></div>
 </section>
 <section id="login"><div class="card"><h2>Prihlásenie</h2>
 <p id="loginInfo" style="font-size:13px;color:var(--mut)"></p>
@@ -110,12 +114,6 @@ body.anon [data-nav]{display:none}
 <label>Miesto / GPS - napr. 48.1486, 17.1077 alebo Leberfinger, Bratislava</label><input id="evPlace">
 <label>Popis</label><textarea id="evDesc"></textarea>
 <div class="row"><button class="btn" onclick="saveEvent()">Uložiť stretnutie</button><button class="btn2" onclick="openMaps()">Pozrieť v Google mapách</button><button class="btn2" onclick="openMail()">Poslať pozvánku mailom všetkým</button></div></div></div></section>
-<section id="galeria" class="hidden"><div class="card"><h2>Galéria</h2>
-<p>Náš archív: 15 GB na Google Drive</p>
-<div class="row"><a id="linkArchiv" class="btn hidden" style="text-decoration:none" href="#" target="_blank" rel="noopener">Otvoriť hlavný archív v Google Drive</a>
-<a id="linkAlbum" class="btn2 hidden" style="text-decoration:none" href="#" target="_blank" rel="noopener">Otvoriť album 13.11.2026</a></div>
-<a id="linkMix" class="btn2 hidden" style="text-decoration:none;margin-top:10px;display:inline-block" href="#" target="_blank" rel="noopener">Nahrať fotky do priečinka Mix</a>
-<p style="font-size:13px;color:var(--mut)">Fotky môžeš nahrať do priečinka Mix (potrebuješ Google účet) alebo ich pošli cez WhatsApp.</p></div></section>
 <section id="trieda" class="hidden"><div class="card"><h2>Naša trieda</h2>
 <p><b>Virtuálna trieda:</b> vidíš, kto kde sedel. Klikni na hlavu spolužiaka, otvorí sa jeho profil.</p>
 <input id="searchSeat" placeholder="Hľadaj meno" oninput="renderSeats()"><div id="virtual"></div>
@@ -168,15 +166,23 @@ async function loadSettings(){
   try{
     const r=await db.from('nastavenia').select('kluc,hodnota');
     const m={}; (r.data||[]).forEach(x=>{m[x.kluc]=x.hodnota;});
-    [['linkArchiv','archiv_url'],['linkAlbum','album_url'],['linkMix','mix_url']].forEach(([id,k])=>{
+    [['navFotky','archiv_url'],['navNahrat','mix_url']].forEach(([id,k])=>{
       const a=document.getElementById(id); if(!a) return;
       if(m[k]){a.href=m[k]; a.classList.remove('hidden');} else {a.href='#'; a.classList.add('hidden');}
     });
+    const na=document.getElementById('newestAlbum');
+    if(na){
+      if(m.najnovsi_nazov&&m.najnovsi_url&&/^https:\/\//i.test(m.najnovsi_url)){
+        document.getElementById('newestAlbumName').textContent=m.najnovsi_nazov;
+        document.getElementById('newestAlbumLink').href=m.najnovsi_url;
+        na.classList.remove('hidden');
+      } else { na.classList.add('hidden'); }
+    }
   }catch(e){}
 }
-function clearSettings(){['linkArchiv','linkAlbum','linkMix'].forEach(id=>{const a=document.getElementById(id); if(a){a.href='#'; a.classList.add('hidden');}});}
+function clearSettings(){['navFotky','navNahrat'].forEach(id=>{const a=document.getElementById(id); if(a){a.href='#'; a.classList.add('hidden');}}); const al=document.getElementById('albumyList'); if(al) al.innerHTML=''; const na=document.getElementById('newestAlbum'); if(na) na.classList.add('hidden');}
 async function loadAll(){
-  loadSettings(); loadAlbumy();
+  loadSettings();
   if(!db) return;
   const badge=document.getElementById('dbStatus');
   try{
@@ -407,23 +413,49 @@ function openMail(){const to=CLASSMATES.filter(c=>!isDead(c)&&c.email).map(c=>c.
 function openMaps(){const q=document.getElementById('evPlace')?.value||'Leberfinger, Bratislava'; window.open('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q),'_blank');}
 function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 let ALBUMY=[];
+function albumKluc(n){const m=/(\d{1,2})\.(\d{1,2})\.(\d{4})/.exec(n||''); return m?(m[3]+m[2].padStart(2,'0')+m[1].padStart(2,'0')):'';}
 async function loadAlbumy(){
   if(!db||!myProfile) return;
-  const r=await db.from('albumy').select('kategoria,nazov').order('kategoria').order('nazov',{ascending:false});
+  const r=await db.from('albumy').select('id,kategoria,nazov,url');
   ALBUMY=r.data||[];
-  const k=document.getElementById('albumKat'); if(!k) return;
-  const old=k.value;
-  const kats=[...new Set(ALBUMY.map(a=>a.kategoria))];
-  k.innerHTML=kats.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('');
-  if(old&&kats.indexOf(old)!==-1) k.value=old;
-  fillAlbumNazov();
+  renderAlbumy();
 }
-function fillAlbumNazov(){
-  const k=document.getElementById('albumKat'), n=document.getElementById('albumNazov'); if(!k||!n) return;
-  n.innerHTML=ALBUMY.filter(a=>a.kategoria===k.value).map(a=>'<option value="'+esc(a.nazov)+'">'+esc(a.nazov)+'</option>').join('');
+function renderAlbumy(){
+  const el=document.getElementById('albumyList'); if(!el) return;
+  const isAdmin=(myRole==='Admin');
+  const f=document.getElementById('albumForm'); if(f) f.classList.toggle('hidden',!isAdmin);
+  const dl=document.getElementById('katList'); if(dl) dl.innerHTML=[...new Set(ALBUMY.map(a=>a.kategoria))].map(k=>'<option value="'+esc(k)+'">').join('');
+  if(!ALBUMY.length){ el.innerHTML='<p style="color:var(--mut)">Zatiaľ tu nie sú žiadne albumy.</p>'; return; }
+  const kats=[...new Set(ALBUMY.map(a=>a.kategoria))].sort((a,b)=>a.localeCompare(b,'sk'));
+  el.innerHTML=kats.map(k=>{
+    const items=ALBUMY.filter(a=>a.kategoria===k).sort((a,b)=>{const x=albumKluc(a.nazov), y=albumKluc(b.nazov); if(x&&y) return y.localeCompare(x); return (a.nazov||'').localeCompare(b.nazov||'','sk');});
+    return '<h3>'+esc(k)+'</h3><div class="row">'+items.map(a=>{
+      const safe=a.url&&/^https:\/\//i.test(a.url);
+      const main=safe?'<a class="btn2" style="text-decoration:none" href="'+esc(a.url)+'" target="_blank" rel="noopener">'+esc(a.nazov)+'</a>':'<span class="badge" title="Odkaz zatiaľ nie je zadaný">'+esc(a.nazov)+' (bez odkazu)</span>';
+      const del=isAdmin?'<button class="btn2" style="padding:6px 10px" title="Zmazať album zo zoznamu" onclick="deleteAlbum(\''+esc(a.id)+'\')">✕</button>':'';
+      return '<span style="display:inline-flex;gap:4px;align-items:center">'+main+del+'</span>';
+    }).join('')+'</div>';
+  }).join('');
+}
+async function saveAlbum(){
+  if(myRole!=='Admin'){alert('Len Admin.');return;}
+  const kat=document.getElementById('aKat').value.trim(), naz=document.getElementById('aNaz').value.trim(), url=document.getElementById('aUrl').value.trim();
+  if(!kat||!naz){alert('Vyplň kategóriu aj názov albumu.');return;}
+  if(url&&!/^https:\/\//i.test(url)){alert('Odkaz musí začínať https://');return;}
+  const {error}=await db.from('albumy').upsert([{kategoria:kat,nazov:naz,url:url||null}],{onConflict:'kategoria,nazov'});
+  if(error){alert('Chyba: '+error.message);return;}
+  document.getElementById('aNaz').value=''; document.getElementById('aUrl').value='';
+  await loadAlbumy();
+}
+async function deleteAlbum(id){
+  if(myRole!=='Admin') return;
+  if(!confirm('Zmazať album zo zoznamu? Fotky na Google Drive ostanú.')) return;
+  const d=await db.from('albumy').delete().eq('id',id).select('id');
+  if(d.error||!d.data||d.data.length!==1){alert('Album sa nepodarilo zmazať.');return;}
+  await loadAlbumy();
 }
 let GAL=[], GAL_URLS={}, GAL_SHOWN=60;
-function renderPhotos(){ loadGallery(); }
+function renderPhotos(){}
 async function loadGallery(){
   if(!myProfile||!db) return;
   const r=await db.from('galeria').select('id,cesta,nahlad,album,popis,autor,autor_id,created_at').order('created_at',{ascending:false}).limit(500);
