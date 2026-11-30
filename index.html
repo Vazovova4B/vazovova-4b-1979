@@ -79,7 +79,7 @@ body.anon [data-nav]{display:none}
 <div class="card"><div class="badge">47 ROKOV OD MATURITY A STÁLE SPOLU</div><p id="dbStatus" style="font-size:13px;color:var(--mut)">Načítavam zo Supabase...</p>
 <h1>4.B — Vazovova<br><span style="color:var(--sage)">1979</span></h1>
 <p>Digitálny triedny album pre spolužiakov, ktorí sa stále stretávajú. Spomienky, fotografie, plány a všetky cesty späť k sebe.</p>
-<div class="row"><button class="btn" onclick="show('stretnutia')">Pozrieť stretnutia →</button><button class="btn2" onclick="show('trieda')">Nájsť spolužiaka</button></div>
+<div class="row"><button class="btn" onclick="show('stretnutia')">Pozrieť stretnutia →</button><button class="btn2" onclick="show('tabulka');document.querySelector('#tabulka input').focus()">Nájsť spolužiaka</button></div>
 <p><b id="countClass">37</b> spolužiakov &nbsp;•&nbsp; <b>10</b> učiteľov &nbsp;•&nbsp; <b>348+</b> fotiek v archíve</p>
 <p style="font-size:13px;color:var(--mut)">Menu <b>Fotky</b> otvorí náš archív na Google Drive. Fotky môžeš pridať cez <b>Nahrať fotky</b> (potrebuješ Google účet) alebo ich pošli cez WhatsApp.</p></div>
 <div class="card"><h2>Najbližšie stretnutie</h2><div id="nextEvent">Načítavam...</div></div>
@@ -263,12 +263,18 @@ async function doSetNewPassword(){
   await refreshAuth(); if(myProfile){ await loadAll(); show('domov'); }
 }
 async function doLogout(){await db.auth.signOut(); CLASSMATES=[];EVENTS=[];HISTORY=[]; document.getElementById('modalRoot').innerHTML=''; await refreshAuth(); show('login');}
+let SHOW_PAST=false;
+function togglePast(){SHOW_PAST=!SHOW_PAST; renderEvents();}
 function renderEvents(){
   const el=document.getElementById('eventsList'); if(!EVENTS.length){el.innerHTML='Zatiaľ žiadne stretnutia.';return;}
   const future=EVENTS.filter(e=>new Date(e.datum)>=new Date(new Date().toISOString().slice(0,10)));
   const next=future[0]||EVENTS[EVENTS.length-1];
   document.getElementById('nextEvent').innerHTML='<b>'+fmtDate(next.datum)+'</b> o <b>'+(next.cas||'17:00').slice(0,5)+'</b> • '+(next.miesto||'')+' • '+(next.popis||'')+'<div class="row" style="margin-top:8px">'+((myRole==='Admin'||myRole==='Editor')?'<button class="btn" onclick="openMail()">Pripraviť pozvánku e-mailom</button>':'')+'</div>';
-  el.innerHTML=EVENTS.map(e=>'<div class="card"><b>'+fmtDate(e.datum)+'</b> o '+(e.cas||'').slice(0,5)+' • '+e.miesto+'<p>'+(e.popis||'')+'</p>'+(e.gps?'<button class="btn2" onclick="window.open(\'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(e.gps)+'\',\'_blank\')">Pozrieť v mapách / Kopírovať GPS</button>':'')+'</div>').join('');
+  const today=new Date().toISOString().slice(0,10);
+  const card=e=>'<div class="card"><b>'+fmtDate(e.datum)+'</b> o '+(e.cas||'').slice(0,5)+' • '+e.miesto+'<p>'+(e.popis||'')+'</p>'+(e.gps?'<button class="btn2" onclick="window.open(\'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(e.gps)+'\',\'_blank\')">Pozrieť v mapách / Kopírovať GPS</button>':'')+'</div>';
+  const up=EVENTS.filter(e=>e.datum>=today).sort((a,b)=>a.datum.localeCompare(b.datum));
+  const past=EVENTS.filter(e=>e.datum<today).sort((a,b)=>b.datum.localeCompare(a.datum));
+  el.innerHTML=(up.length?up.map(card).join(''):'<p>Zatiaľ nie sú plánované žiadne budúce stretnutia.</p>')+(past.length?(SHOW_PAST?'<h3>Staršie stretnutia</h3>'+past.map(card).join('')+'<button class="btn2" onclick="togglePast()">Skryť staršie</button>':'<button class="btn2" onclick="togglePast()">Zobraziť staršie ('+past.length+')</button>'):'');
 }
 function renderHistory(){document.getElementById('historyList').innerHTML=HISTORY.length?HISTORY.map(h=>'<div class="card"><b>'+fmtDate(h.datum)+'</b> • '+(h.miesto||'')+'<p>'+(h.popis||'')+'</p></div>').join(''):'Zatiaľ žiadna história.';}
 async function saveEvent(){
