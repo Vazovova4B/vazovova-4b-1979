@@ -72,6 +72,7 @@ body.anon [data-nav]{display:none}
 <span id="authBox" class="badge">Neprihlásený</span>
 <button class="btn2" style="width:auto" id="loginBtn" onclick="show('login')">Prihlásiť</button>
 <button class="btn2" style="width:auto" id="regBtn" onclick="show('registracia')">Registrovať</button>
+<button class="btn2 hidden" style="width:auto" id="viewBtn" onclick="toggleView()">Zobraziť ako Štandard</button>
 <button class="btn2 hidden" style="width:auto" id="logoutBtn" onclick="doLogout()">Odhlásiť sa</button>
 </div></header>
 <main class="wrap">
@@ -157,7 +158,7 @@ async function initSupabase(){
   }
 }
 let CLASSMATES=[], EVENTS=[], HISTORY=[];
-let currentUser=null, myProfile=null, myRole='navstevnik';
+let currentUser=null, myProfile=null, myRole='navstevnik', realRole='navstevnik', VIEW_STD=false;
 function show(id){document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));document.getElementById(id).classList.remove('hidden');document.querySelectorAll('[data-nav]').forEach(b=>b.classList.toggle('active',b.getAttribute('data-nav')===id)); if(id==='trieda'&&typeof replayRoom==='function'){replayRoom();} if(id==='galeria'&&typeof loadGallery==='function'){loadGallery();}}
 function fmtDate(d){if(!d)return'';const x=new Date(d+'T00:00:00');return String(x.getDate()).padStart(2,'0')+'.'+String(x.getMonth()+1).padStart(2,'0')+'.'+x.getFullYear();}
 function isDead(c){return c.stav==='už nežije';}
@@ -206,15 +207,17 @@ async function refreshAuth(){
   myProfile=null; myRole='navstevnik';
   if(currentUser){
     const {data:kk}=await db.rpc('kontakty'); const em=(currentUser.email||'').toLowerCase(); const mine=(kk||[]).find(k=>(k.email||'').toLowerCase()===em||(k.email2||'').toLowerCase()===em); let prof=null; if(mine){const {data:pp}=await db.from('classmates').select('id,meno,priezvisko').eq('id',mine.id).maybeSingle(); prof=pp?Object.assign({},pp,{opravnenie:mine.opravnenie}):null;}
-    myProfile=prof||null; myRole=prof?(prof.opravnenie||'Štandard'):'navstevnik';
-    document.getElementById('authBox').textContent='Prihlásený: '+(prof?prof.meno+' '+prof.priezvisko:currentUser.email)+' • Rola: '+myRole;
+    myProfile=prof||null; myRole=prof?(prof.opravnenie||'Štandard'):'navstevnik'; realRole=myRole; if(realRole==='Admin'&&VIEW_STD){myRole='Štandard';}
+    document.getElementById('authBox').textContent='Prihlásený: '+(prof?prof.meno+' '+prof.priezvisko:currentUser.email)+' • Rola: '+myRole+(realRole==='Admin'&&VIEW_STD?' (náhľad)':'');
+    const vb=document.getElementById('viewBtn'); if(vb){vb.classList.toggle('hidden',realRole!=='Admin'); vb.textContent=VIEW_STD?'Vrátiť sa na Admina':'Zobraziť ako Štandard';}
     document.getElementById('logoutBtn').classList.remove('hidden');
     document.getElementById('loginBtn').classList.add('hidden'); document.getElementById('regBtn').classList.add('hidden');
-    if(myProfile){document.getElementById('eventForm').classList.remove('hidden');}
-    if(myRole==='Admin'||myRole==='Editor'){document.getElementById('historyForm').classList.remove('hidden');}
+    document.getElementById('eventForm').classList.toggle('hidden',!myProfile);
+    document.getElementById('historyForm').classList.toggle('hidden',!(myRole==='Admin'||myRole==='Editor'));
   } else {
     document.getElementById('authBox').textContent='Neprihlásený';
-    document.getElementById('logoutBtn').classList.add('hidden');
+    document.getElementById('logoutBtn').classList.add('hidden'); realRole='navstevnik'; VIEW_STD=false;
+    const vb2=document.getElementById('viewBtn'); if(vb2) vb2.classList.add('hidden');
     document.getElementById('loginBtn').classList.remove('hidden'); document.getElementById('regBtn').classList.remove('hidden');
   }
   applyGate();
@@ -263,7 +266,8 @@ async function doSetNewPassword(){
   document.getElementById('newPass1').value=''; document.getElementById('newPass2').value='';
   await refreshAuth(); if(myProfile){ await loadAll(); show('domov'); }
 }
-async function doLogout(){await db.auth.signOut(); CLASSMATES=[];EVENTS=[];HISTORY=[]; document.getElementById('modalRoot').innerHTML=''; await refreshAuth(); show('login');}
+async function toggleView(){ if(realRole!=='Admin') return; VIEW_STD=!VIEW_STD; document.getElementById('modalRoot').innerHTML=''; await refreshAuth(); renderEvents(); renderHistory(); if(typeof renderAlbumy==='function'){renderAlbumy();} }
+async function doLogout(){VIEW_STD=false; await db.auth.signOut(); CLASSMATES=[];EVENTS=[];HISTORY=[]; document.getElementById('modalRoot').innerHTML=''; await refreshAuth(); show('login');}
 let SHOW_PAST=false;
 function togglePast(){SHOW_PAST=!SHOW_PAST; renderEvents();}
 function renderEvents(){
