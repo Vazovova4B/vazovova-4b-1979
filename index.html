@@ -198,7 +198,7 @@ async function loadAll(){
     EVENTS=ev.data||[]; HISTORY=hi.data||[];
     document.getElementById('countClass').textContent=CLASSMATES.length;
     if(badge) badge.textContent='Načítané zo Supabase: '+CLASSMATES.length+' spolužiakov';
-    renderEvents(); renderHistory(); renderSeats(); renderTable(); renderPhotos(); renderRecipients();
+    renderEvents(); renderHistory(); renderSeats(); renderTable(); renderPhotos(); renderRecipients(); loadPhotos();
   }catch(e){ if(badge) badge.textContent='Nepodarilo sa načítať Supabase: '+e.message+' - skontroluj SUPABASE_URL a SUPABASE_ANON_KEY a RLS politiky'; }
 }
 async function refreshAuth(){
@@ -226,7 +226,7 @@ async function refreshAuth(){
 function applyGate(){
   const member=!!myProfile;
   document.body.classList.toggle('anon',!member);
-  if(!member){ clearSettings(); clearGallery(); }
+  if(!member){ clearSettings(); clearGallery(); PHOTOS={}; }
   const cur=[...document.querySelectorAll('main section')].find(x=>!x.classList.contains('hidden'));
   const curId=cur?cur.id:'';
   if(!member){
@@ -267,7 +267,7 @@ async function doSetNewPassword(){
   await refreshAuth(); if(myProfile){ await loadAll(); show('domov'); }
 }
 async function toggleView(){ if(realRole!=='Admin') return; VIEW_STD=!VIEW_STD; document.getElementById('modalRoot').innerHTML=''; await refreshAuth(); renderEvents(); renderHistory(); if(typeof renderAlbumy==='function'){renderAlbumy();} }
-async function doLogout(){VIEW_STD=false; await db.auth.signOut(); CLASSMATES=[];EVENTS=[];HISTORY=[]; document.getElementById('modalRoot').innerHTML=''; await refreshAuth(); show('login');}
+async function doLogout(){VIEW_STD=false; PHOTOS={}; await db.auth.signOut(); CLASSMATES=[];EVENTS=[];HISTORY=[]; document.getElementById('modalRoot').innerHTML=''; await refreshAuth(); show('login');}
 let SHOW_PAST=false;
 function togglePast(){SHOW_PAST=!SHOW_PAST; renderEvents();}
 function renderEvents(){
@@ -336,7 +336,7 @@ function openProfile(c){
   if(myRole==='navstevnik'){alert('Pre zobrazenie fotiek a profilov sa prosím prihláste.');return;}
   const dead=isDead(c);
   const canEdit=myRole==='Admin'||(myProfile&&myProfile.id===c.id);
-  document.getElementById('modalRoot').innerHTML='<div class="modal" onclick="if(event.target===this)closeModal()"><div><button class="x" onclick="closeModal()">×</button><h2>'+esc(c.meno)+' '+esc(c.priezvisko)+(dead?' <span class="ribbon">'+kriz(c)+'</span>':'')+'</h2><p><b>Vydatá:</b> '+esc(c['vydatá']||'-')+'</p><p><b>Sedel/a:</b> '+esc(c.sedenie||'-')+'</p>'+(dead?'<p><b>Úmrtie:</b> '+kriz(c)+'</p>':'')+(canSeeContact(c)?'<p><b>Email:</b> '+esc(c.email||'-')+'</p><p><b>Telefón:</b> '+esc(c.tel||'-')+'</p><p><b>Záľuby:</b> '+esc(c.zaluby||'-')+'</p>':'<p>Kontakty vidí len prihlásený spolužiak.</p>')+(canEdit?'<div style="border:1px solid #E8E2D8;border-radius:12px;padding:12px"><h3>Upraviť profil</h3>'+(myRole==='Admin'?'<label>Zosnulý/á (✝)</label><select id="editStav"><option value="živý" '+(c.stav==='živý'?'selected':'')+'>Nie</option><option value="už nežije" '+(isDead(c)?'selected':'')+'>Áno ✝</option></select><label>Dátum úmrtia (ak je známy)</label><input type="date" id="editUmrtie" value="'+esc(c.umrtie||'')+'"><label>E-mail (podľa neho sa spolužiak dostane dnu)</label><input type="email" id="editEmail" value="'+esc(c.email||'')+'"><label>Druhý e-mail (nepovinný, nechaj prázdne, ak ho nemeníš)</label><input type="email" id="editEmail2" value="">':'')+'<label>Záľuby</label><input id="editZaluby" value="'+esc(c.zaluby||'')+'"><label>Telefón</label><input id="editTel" value="'+esc(c.tel||'')+'"><button class="btn" onclick="saveProfile(\''+c.id+'\')">Uložiť</button></div>':'')+'</div></div>';
+  document.getElementById('modalRoot').innerHTML='<div class="modal" onclick="if(event.target===this)closeModal()"><div><button class="x" onclick="closeModal()">×</button><h2>'+esc(c.meno)+' '+esc(c.priezvisko)+(dead?' <span class="ribbon">'+kriz(c)+'</span>':'')+'</h2>'+(PHOTOS[c.id]?'<img src="'+esc(PHOTOS[c.id])+'" alt="" style="width:110px;height:110px;border-radius:50%;object-fit:cover;border:2px solid #C9B79C;margin:4px 0 8px'+(dead?';filter:grayscale(1)':'')+'">':'')+'<p><b>Vydatá:</b> '+esc(c['vydatá']||'-')+'</p><p><b>Sedel/a:</b> '+esc(c.sedenie||'-')+'</p>'+(dead?'<p><b>Úmrtie:</b> '+kriz(c)+'</p>':'')+(canSeeContact(c)?'<p><b>Email:</b> '+esc(c.email||'-')+'</p><p><b>Telefón:</b> '+esc(c.tel||'-')+'</p><p><b>Záľuby:</b> '+esc(c.zaluby||'-')+'</p>':'<p>Kontakty vidí len prihlásený spolužiak.</p>')+(canEdit?'<div style="border:1px solid #E8E2D8;border-radius:12px;padding:12px"><h3>Upraviť profil</h3>'+(myRole==='Admin'?'<label>Zosnulý/á (✝)</label><select id="editStav"><option value="živý" '+(c.stav==='živý'?'selected':'')+'>Nie</option><option value="už nežije" '+(isDead(c)?'selected':'')+'>Áno ✝</option></select><label>Dátum úmrtia (ak je známy)</label><input type="date" id="editUmrtie" value="'+esc(c.umrtie||'')+'"><label>E-mail (podľa neho sa spolužiak dostane dnu)</label><input type="email" id="editEmail" value="'+esc(c.email||'')+'"><label>Druhý e-mail (nepovinný, nechaj prázdne, ak ho nemeníš)</label><input type="email" id="editEmail2" value="">':'')+'<label>Profilová fotka (hlava, zmenší sa automaticky)</label><input type="file" id="editFoto" accept="image/*"><div class="row" style="margin:6px 0"><button class="btn2" style="width:auto" onclick="uploadProfilePhoto(\''+c.id+'\')">Nahrať fotku</button>'+(PHOTOS[c.id]?'<button class="btn2" style="width:auto" onclick="removeProfilePhoto(\''+c.id+'\')">Odstrániť fotku</button>':'')+'</div><label>Záľuby</label><input id="editZaluby" value="'+esc(c.zaluby||'')+'"><label>Telefón</label><input id="editTel" value="'+esc(c.tel||'')+'"><button class="btn" onclick="saveProfile(\''+c.id+'\')">Uložiť</button></div>':'')+'</div></div>';
 }
 function closeModal(){document.getElementById('modalRoot').innerHTML='';}
 async function saveProfile(id){
@@ -360,7 +360,48 @@ async function saveProfile(id){
 const LAYOUT_ANON=[[1,2,3,4,5,6],[1,2,3,4,5,6],[1,2,3,4,5,6],[1,2,3,4,5,6],[1,2,3,4,6],[1,2,5,6],[1,2]];
 const SVG_BACK='<svg viewBox="0 0 46 58" width="46" height="58"><path d="M3 58C3 40 12 32 23 32C34 32 43 40 43 58Z" fill="#5E6F5D"/><circle cx="23" cy="18" r="13" fill="#4A4036"/></svg>';
 let EDIT_SEATS=false, SEL_ID=null;
-function svgFront(c){const ini=((c.meno||'?')[0]+(c.priezvisko||'?')[0]).toUpperCase();return '<svg viewBox="0 0 46 58" width="46" height="58" style="transition:transform .2s"><path d="M3 58C3 40 12 32 23 32C34 32 43 40 43 58Z" fill="#8FA68E"/><circle cx="23" cy="18" r="13" fill="#F1E3D0" stroke="#C9B79C" stroke-width="1.5"/><text x="23" y="22" text-anchor="middle" font-family="Arial" font-weight="700" font-size="11" fill="#333">'+ini+'</text></svg>';}
+function svgFront(c){const ini=((c.meno||'?')[0]+(c.priezvisko||'?')[0]).toUpperCase();const u=PHOTOS[c.id];
+  const head=u?'<defs><clipPath id="cp'+esc(c.id)+'"><circle cx="23" cy="18" r="13"/></clipPath></defs><image href="'+esc(u)+'" x="10" y="5" width="26" height="26" preserveAspectRatio="xMidYMid slice" clip-path="url(#cp'+esc(c.id)+')"/><circle cx="23" cy="18" r="13" fill="none" stroke="#C9B79C" stroke-width="1.5"/>'
+  :'<circle cx="23" cy="18" r="13" fill="#F1E3D0" stroke="#C9B79C" stroke-width="1.5"/><text x="23" y="22" text-anchor="middle" font-family="Arial" font-weight="700" font-size="11" fill="#333">'+ini+'</text>';
+  return '<svg viewBox="0 0 46 58" width="46" height="58" style="transition:transform .2s"><path d="M3 58C3 40 12 32 23 32C34 32 43 40 43 58Z" fill="#8FA68E"/>'+head+'</svg>';}
+let PHOTOS={};
+async function loadPhotos(){
+  if(!db||!myProfile||!CLASSMATES.length) return;
+  try{
+    const r=await db.storage.from('profilovky').createSignedUrls(CLASSMATES.map(c=>c.id+'.jpg'),3600);
+    if(r.error||!r.data) return;
+    const m={}; r.data.forEach(x=>{ if(x.signedUrl&&!x.error&&x.path){ m[x.path.replace(/\.jpg$/,'')]=x.signedUrl; } });
+    PHOTOS=m; renderSeats(); renderTable();
+  }catch(e){}
+}
+async function cropSquare(file,size,quality){
+  const url=URL.createObjectURL(file);
+  try{
+    const img=await new Promise((ok,no)=>{const i=new Image(); i.onload=()=>ok(i); i.onerror=()=>no(new Error('Súbor sa nepodarilo načítať ako obrázok.')); i.src=url;});
+    const w=img.naturalWidth,h=img.naturalHeight,sq=Math.min(w,h);
+    const cv=document.createElement('canvas'); cv.width=cv.height=size;
+    cv.getContext('2d').drawImage(img,(w-sq)/2,(h-sq)*0.2,sq,sq,0,0,size,size);
+    return await new Promise(ok=>cv.toBlob(ok,'image/jpeg',quality));
+  } finally { URL.revokeObjectURL(url); }
+}
+async function uploadProfilePhoto(id){
+  const inp=document.getElementById('editFoto'); const f=inp&&inp.files&&inp.files[0];
+  if(!f){alert('Najprv vyber fotku.');return;}
+  if(!/^image\//.test(f.type)){alert('Vyber súbor s obrázkom.');return;}
+  try{
+    const blob=await cropSquare(f,240,0.8);
+    if(!blob){alert('Fotku sa nepodarilo zmenšiť.');return;}
+    const r=await db.storage.from('profilovky').upload(id+'.jpg',blob,{upsert:true,contentType:'image/jpeg'});
+    if(r.error){alert('Fotku sa nepodarilo nahrať: '+r.error.message);return;}
+    await loadPhotos(); const c=CLASSMATES.find(x=>x.id===id); if(c) openProfile(c);
+  }catch(e){alert('Chyba: '+e.message);}
+}
+async function removeProfilePhoto(id){
+  if(!confirm('Odstrániť profilovú fotku?')) return;
+  const r=await db.storage.from('profilovky').remove([id+'.jpg']);
+  if(r.error||!r.data||!r.data.length){alert('Fotku sa nepodarilo odstrániť'+(r.error?': '+r.error.message:'.'));return;}
+  await loadPhotos(); const c=CLASSMATES.find(x=>x.id===id); if(c) openProfile(c);
+}
 function seatText(c){return c.rad?(c.rad+'. rad, miesto '+(c.mies||'')):'';}
 function roomHtml(rows,turned,q,edit){
   let idx=0;
@@ -442,7 +483,7 @@ function renderSeats(){
 function openProfileByName(n){const c=CLASSMATES.find(x=>x.meno+' '+x.priezvisko===n); if(c) openProfile(c);}
 function renderTable(q=''){
   const rows=CLASSMATES.filter(c=>(c.meno+' '+c.priezvisko).toLowerCase().includes(q.toLowerCase()));
-  document.getElementById('tbody').innerHTML=rows.map(c=>'<tr style="'+(isDead(c)?'background:#F0F0F0':'')+'"><td>'+c.meno+'</td><td>'+c.priezvisko+(isDead(c)?' '+kriz(c):'')+'</td><td>'+(c['vydatá']||'')+'</td><td>'+(c.sedenie||'')+'</td><td>'+(canSeeContact(c)?(c.email||'-'):'len pre prihlásených')+'</td></tr>').join('');
+  document.getElementById('tbody').innerHTML=rows.map(c=>'<tr style="'+(isDead(c)?'background:#F0F0F0':'')+'"><td>'+(PHOTOS[c.id]?'<img src="'+esc(PHOTOS[c.id])+'" alt="" style="width:28px;height:28px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:6px">':'')+c.meno+'</td><td>'+c.priezvisko+(isDead(c)?' '+kriz(c):'')+'</td><td>'+(c['vydatá']||'')+'</td><td>'+(c.sedenie||'')+'</td><td>'+(canSeeContact(c)?(c.email||'-'):'len pre prihlásených')+'</td></tr>').join('');
   document.getElementById('tableNote').textContent=myRole==='navstevnik'?'Neprihlásený: vidíš len mená a sedenie, bez kontaktov a fotiek.':'Prihlásený: vidíš kontakty.';
 }
 function renderRecipients(){
