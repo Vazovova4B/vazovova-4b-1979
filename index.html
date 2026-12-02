@@ -61,7 +61,7 @@ body.anon [data-nav]{display:none}
 <span style="flex:1"></span>
 <button onclick="show('domov')" class="active" data-nav="domov">Domov</button>
 <button onclick="show('stretnutia')" data-nav="stretnutia">Stretnutia</button>
-<a id="navFotky" class="navlink hidden" data-nav="fotky" href="#" target="_blank" rel="noopener">Fotky</a>
+<a id="navFotky" class="navlink hidden" data-nav="fotky" href="#" target="_blank" rel="noopener">Galéria</a>
 <a id="navNahrat" class="navlink hidden" data-nav="nahrat-gd" href="#" target="_blank" rel="noopener" title="Potrebuješ Google účet. Bez neho pošli fotky cez WhatsApp.">Nahrať fotky</a>
 <button onclick="show('trieda')" data-nav="trieda">Naša trieda</button>
 <button onclick="show('tabulka')" data-nav="tabulka">Tabuľka spolužiakov</button>
@@ -82,7 +82,7 @@ body.anon [data-nav]{display:none}
 <p>Digitálny triedny album pre spolužiakov, ktorí sa stále stretávajú. Spomienky, fotografie, plány a všetky cesty späť k sebe.</p>
 <div class="row"><button class="btn" onclick="show('stretnutia')">Pozrieť stretnutia →</button><button class="btn2" onclick="show('tabulka');document.querySelector('#tabulka input').focus()">Nájsť spolužiaka</button></div>
 <p><b id="countClass">37</b> spolužiakov &nbsp;•&nbsp; <b>10</b> učiteľov &nbsp;•&nbsp; <b>348+</b> fotiek v archíve</p>
-<p style="font-size:13px;color:var(--mut)">Menu <b>Fotky</b> otvorí náš archív na Google Drive. Fotky môžeš pridať cez <b>Nahrať fotky</b> (potrebuješ Google účet) alebo ich pošli cez WhatsApp.</p></div>
+<p style="font-size:13px;color:var(--mut)">Menu <b>Galéria</b> otvorí náš archív na Google Drive. Fotky môžeš pridať cez <b>Nahrať fotky</b> (potrebuješ Google účet) alebo ich pošli cez WhatsApp.</p></div>
 <div class="card"><h2>Najbližšie stretnutie</h2><div id="nextEvent">Načítavam...</div></div>
 <div class="card hidden" id="newestAlbum"><h2>Najnovší album fotiek</h2><p id="newestAlbumName" style="margin:0 0 10px"></p><a id="newestAlbumLink" class="btn" style="text-decoration:none;display:inline-block" href="#" target="_blank" rel="noopener">Otvoriť na Google Drive</a></div>
 </section>
@@ -281,8 +281,10 @@ function renderEvents(){
     const minule=e.datum<today;
     const gps=e.gps?'<button class="btn2" onclick="window.open(\'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(e.gps).replace(/'/g,'%27')+'\',\'_blank\')">Pozrieť v mapách / Kopírovať GPS</button>':'';
     const fu=(minule&&e.fotky_url&&/^https:\/\//i.test(e.fotky_url))?'<a class="btn2" style="text-decoration:none;display:inline-block" href="'+esc(e.fotky_url)+'" target="_blank" rel="noopener">Fotky zo stretnutia</a>':'';
+    const vids=(minule&&e.video_url)?String(e.video_url).split(/\s+/).filter(u=>/^https:\/\//i.test(u)):[];
+    const vu=vids.map((u,i)=>'<a class="btn2" style="text-decoration:none;display:inline-block" href="'+esc(u)+'" target="_blank" rel="noopener">'+(vids.length>1?'Video '+(i+1):'Video zo stretnutia')+'</a>').join('');
     const adm=canEditEvent(e)?'<button class="btn2" onclick="editEvent(\''+esc(e.id)+'\')">Upraviť</button><button class="btn2" onclick="deleteEvent(\''+esc(e.id)+'\')">Zmazať</button>':'';
-    return '<div class="card"><b>'+fmtDate(e.datum)+'</b> o '+esc((e.cas||'').slice(0,5))+' • '+esc(e.miesto||'')+'<p>'+esc(e.popis||'')+'</p><div class="row">'+gps+fu+adm+'</div></div>';
+    return '<div class="card"><b>'+fmtDate(e.datum)+'</b> o '+esc((e.cas||'').slice(0,5))+' • '+esc(e.miesto||'')+'<p>'+esc(e.popis||'')+'</p><div class="row">'+gps+fu+vu+adm+'</div></div>';
   };
   const up=EVENTS.filter(e=>e.datum>=today).sort((a,b)=>a.datum.localeCompare(b.datum));
   const past=EVENTS.filter(e=>e.datum<today).sort((a,b)=>b.datum.localeCompare(a.datum));
@@ -306,15 +308,17 @@ function editEvent(id){
     +'<label>GPS alebo adresa pre mapy</label><input id="edGps" value="'+esc(e.gps||'')+'">'
     +'<label>Popis</label><textarea id="edDesc" rows="4">'+esc(e.popis||'')+'</textarea>'
     +'<label>Odkaz na fotky z Google Drive (zobrazí sa pri minulom stretnutí)</label><input id="edFotky" placeholder="https://..." value="'+esc(e.fotky_url||'')+'">'
+    +'<label>Odkazy na videá (YouTube), každý na nový riadok (zobrazia sa pri minulom stretnutí)</label><textarea id="edVideo" rows="3" placeholder="https://...">'+esc(e.video_url||'')+'</textarea>'
     +'<div class="row"><button class="btn" onclick="saveEventEdit(\''+esc(e.id)+'\')">Uložiť</button><button class="btn2" onclick="closeModal()">Zrušiť</button></div></div></div>';
 }
 async function saveEventEdit(id){
   const e=EVENTS.find(x=>String(x.id)===String(id)); if(!e) return;
   if(!canEditEvent(e)){alert('Upraviť môžeš len stretnutie, ktoré si pridal(a) ty.');return;}
-  const d=document.getElementById('edDate').value, t=document.getElementById('edTime').value, p=document.getElementById('edPlace').value.trim(), g=document.getElementById('edGps').value.trim(), desc=document.getElementById('edDesc').value, f=document.getElementById('edFotky').value.trim();
+  const d=document.getElementById('edDate').value, t=document.getElementById('edTime').value, p=document.getElementById('edPlace').value.trim(), g=document.getElementById('edGps').value.trim(), desc=document.getElementById('edDesc').value, f=document.getElementById('edFotky').value.trim(), vraw=document.getElementById('edVideo').value.split(/\s+/).filter(Boolean);
   if(!d||!p){alert('Vyplň dátum a miesto.');return;}
   if(f&&!/^https:\/\//i.test(f)){alert('Odkaz na fotky musí začínať https://');return;}
-  const r=await db.from('events').update({datum:d,cas:t||'17:00',miesto:p,gps:g||p,popis:desc,fotky_url:f||null}).eq('id',e.id).select('id');
+  if(vraw.some(u=>!/^https:\/\//i.test(u))){alert('Každý odkaz na video musí začínať https:// a byť na samostatnom riadku.');return;}
+  const r=await db.from('events').update({datum:d,cas:t||'17:00',miesto:p,gps:g||p,popis:desc,fotky_url:f||null,video_url:vraw.length?vraw.join('\n'):null}).eq('id',e.id).select('id');
   if(r.error||!r.data||r.data.length!==1){alert('Stretnutie sa nepodarilo uložiť'+(r.error?': '+r.error.message:'. Skontroluj, či si prihlásený ako Admin.'));return;}
   closeModal(); await loadAll();
 }
