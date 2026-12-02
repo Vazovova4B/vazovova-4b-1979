@@ -269,20 +269,57 @@ function renderEvents(){
   const el=document.getElementById('eventsList'); if(!EVENTS.length){el.innerHTML='Zatiaľ žiadne stretnutia.';return;}
   const future=EVENTS.filter(e=>new Date(e.datum)>=new Date(new Date().toISOString().slice(0,10)));
   const next=future[0]||EVENTS[EVENTS.length-1];
-  document.getElementById('nextEvent').innerHTML='<b>'+fmtDate(next.datum)+'</b> o <b>'+(next.cas||'17:00').slice(0,5)+'</b> • '+(next.miesto||'')+' • '+(next.popis||'')+'<div class="row" style="margin-top:8px">'+((myRole==='Admin'||myRole==='Editor')?'<button class="btn" onclick="openMail()">Pripraviť pozvánku e-mailom</button>':'')+'</div>';
+  document.getElementById('nextEvent').innerHTML='<b>'+fmtDate(next.datum)+'</b> o <b>'+esc((next.cas||'17:00').slice(0,5))+'</b> • '+esc(next.miesto||'')+' • '+esc(next.popis||'')+'<div class="row" style="margin-top:8px">'+((myRole==='Admin'||myRole==='Editor')?'<button class="btn" onclick="openMail()">Pripraviť pozvánku e-mailom</button>':'')+'</div>';
   const today=new Date().toISOString().slice(0,10);
-  const card=e=>'<div class="card"><b>'+fmtDate(e.datum)+'</b> o '+(e.cas||'').slice(0,5)+' • '+e.miesto+'<p>'+(e.popis||'')+'</p>'+(e.gps?'<button class="btn2" onclick="window.open(\'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(e.gps)+'\',\'_blank\')">Pozrieť v mapách / Kopírovať GPS</button>':'')+'</div>';
+  const isAdmin=(myRole==='Admin');
+  const card=e=>{
+    const minule=e.datum<today;
+    const gps=e.gps?'<button class="btn2" onclick="window.open(\'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(e.gps).replace(/'/g,'%27')+'\',\'_blank\')">Pozrieť v mapách / Kopírovať GPS</button>':'';
+    const fu=(minule&&e.fotky_url&&/^https:\/\//i.test(e.fotky_url))?'<a class="btn2" style="text-decoration:none;display:inline-block" href="'+esc(e.fotky_url)+'" target="_blank" rel="noopener">Fotky zo stretnutia</a>':'';
+    const adm=isAdmin?'<button class="btn2" onclick="editEvent(\''+esc(e.id)+'\')">Upraviť</button><button class="btn2" onclick="deleteEvent(\''+esc(e.id)+'\')">Zmazať</button>':'';
+    return '<div class="card"><b>'+fmtDate(e.datum)+'</b> o '+esc((e.cas||'').slice(0,5))+' • '+esc(e.miesto||'')+'<p>'+esc(e.popis||'')+'</p><div class="row">'+gps+fu+adm+'</div></div>';
+  };
   const up=EVENTS.filter(e=>e.datum>=today).sort((a,b)=>a.datum.localeCompare(b.datum));
   const past=EVENTS.filter(e=>e.datum<today).sort((a,b)=>b.datum.localeCompare(a.datum));
   el.innerHTML=(up.length?up.map(card).join(''):'<p>Zatiaľ nie sú plánované žiadne budúce stretnutia.</p>')+(past.length?(SHOW_PAST?'<h3>Staršie stretnutia</h3>'+past.map(card).join('')+'<button class="btn2" onclick="togglePast()">Skryť staršie</button>':'<button class="btn2" onclick="togglePast()">Zobraziť staršie ('+past.length+')</button>'):'');
 }
-function renderHistory(){document.getElementById('historyList').innerHTML=HISTORY.length?HISTORY.map(h=>'<div class="card"><b>'+fmtDate(h.datum)+'</b> • '+(h.miesto||'')+'<p>'+(h.popis||'')+'</p></div>').join(''):'Zatiaľ žiadna história.';}
+function renderHistory(){document.getElementById('historyList').innerHTML=HISTORY.length?HISTORY.map(h=>'<div class="card"><b>'+fmtDate(h.datum)+'</b> • '+esc(h.miesto||'')+'<p>'+esc(h.popis||'')+'</p></div>').join(''):'Zatiaľ žiadna história.';}
 async function saveEvent(){
   if(!(myRole==='Admin'||myRole==='Editor')){alert('Len Editor / Admin.');return;}
   const d=document.getElementById('evDate').value,t=document.getElementById('evTime').value,p=document.getElementById('evPlace').value,desc=document.getElementById('evDesc').value;
   if(!d||!p){alert('Vyplň dátum a miesto.');return;}
   const {error}=await db.from('events').insert([{datum:d,cas:t||'17:00',miesto:p,gps:p,popis:desc}]);
   if(error) alert('Chyba: '+error.message); else {alert('Stretnutie uložené.'); await loadAll();}
+}
+function editEvent(id){
+  if(myRole!=='Admin') return;
+  const e=EVENTS.find(x=>String(x.id)===String(id)); if(!e) return;
+  document.getElementById('modalRoot').innerHTML='<div class="modal" onclick="if(event.target===this)closeModal()"><div><button class="x" onclick="closeModal()">×</button><h2>Upraviť stretnutie</h2>'
+    +'<label>Dátum</label><input type="date" id="edDate" value="'+esc(e.datum||'')+'">'
+    +'<label>Čas (24h)</label><input type="time" id="edTime" value="'+esc((e.cas||'17:00').slice(0,5))+'">'
+    +'<label>Miesto</label><input id="edPlace" value="'+esc(e.miesto||'')+'">'
+    +'<label>GPS alebo adresa pre mapy</label><input id="edGps" value="'+esc(e.gps||'')+'">'
+    +'<label>Popis</label><textarea id="edDesc" rows="4">'+esc(e.popis||'')+'</textarea>'
+    +'<label>Odkaz na fotky z Google Drive (zobrazí sa pri minulom stretnutí)</label><input id="edFotky" placeholder="https://..." value="'+esc(e.fotky_url||'')+'">'
+    +'<div class="row"><button class="btn" onclick="saveEventEdit(\''+esc(e.id)+'\')">Uložiť</button><button class="btn2" onclick="closeModal()">Zrušiť</button></div></div></div>';
+}
+async function saveEventEdit(id){
+  if(myRole!=='Admin'){alert('Len Admin.');return;}
+  const e=EVENTS.find(x=>String(x.id)===String(id)); if(!e) return;
+  const d=document.getElementById('edDate').value, t=document.getElementById('edTime').value, p=document.getElementById('edPlace').value.trim(), g=document.getElementById('edGps').value.trim(), desc=document.getElementById('edDesc').value, f=document.getElementById('edFotky').value.trim();
+  if(!d||!p){alert('Vyplň dátum a miesto.');return;}
+  if(f&&!/^https:\/\//i.test(f)){alert('Odkaz na fotky musí začínať https://');return;}
+  const r=await db.from('events').update({datum:d,cas:t||'17:00',miesto:p,gps:g||p,popis:desc,fotky_url:f||null}).eq('id',e.id).select('id');
+  if(r.error||!r.data||r.data.length!==1){alert('Stretnutie sa nepodarilo uložiť'+(r.error?': '+r.error.message:'. Skontroluj, či si prihlásený ako Admin.'));return;}
+  closeModal(); await loadAll();
+}
+async function deleteEvent(id){
+  if(myRole!=='Admin') return;
+  const e=EVENTS.find(x=>String(x.id)===String(id)); if(!e) return;
+  if(!confirm('Naozaj zmazať stretnutie '+fmtDate(e.datum)+' - '+(e.miesto||'')+'?')) return;
+  const r=await db.from('events').delete().eq('id',e.id).select('id');
+  if(r.error||!r.data||r.data.length!==1){alert('Stretnutie sa nepodarilo zmazať'+(r.error?': '+r.error.message:'. Skontroluj, či si prihlásený ako Admin.'));return;}
+  await loadAll();
 }
 async function addHistory(){
   if(!(myRole==='Admin'||myRole==='Editor')){alert('Len Editor / Admin.');return;}
