@@ -207,7 +207,7 @@ async function loadAll(){
     EVENTS=ev.data||[]; HISTORY=hi.data||[];
     document.getElementById('countClass').textContent=CLASSMATES.length;
     if(badge) badge.textContent='Načítané zo Supabase: '+CLASSMATES.length+' spolužiakov';
-    renderEvents(); renderHistory(); renderSeats(); renderTable(); renderPhotos(); renderRecipients(); loadPhotos();
+    renderEvents(); renderHistory(); renderSeats(); renderTable(); renderPhotos(); renderRecipients(); loadPhotos(); loadUcast();
   }catch(e){ if(badge) badge.textContent='Nepodarilo sa načítať Supabase: '+e.message+' - skontroluj SUPABASE_URL a SUPABASE_ANON_KEY a RLS politiky'; }
 }
 async function refreshAuth(){
@@ -276,14 +276,14 @@ async function doSetNewPassword(){
   await refreshAuth(); if(myProfile){ await loadAll(); show('domov'); }
 }
 async function toggleView(){ if(realRole!=='Admin') return; VIEW_STD=!VIEW_STD; document.getElementById('modalRoot').innerHTML=''; await refreshAuth(); renderEvents(); renderHistory(); if(typeof renderAlbumy==='function'){renderAlbumy();} }
-async function doLogout(){VIEW_STD=false; PHOTOS={}; await db.auth.signOut(); CLASSMATES=[];EVENTS=[];HISTORY=[]; document.getElementById('modalRoot').innerHTML=''; await refreshAuth(); show('login');}
+async function doLogout(){VIEW_STD=false; PHOTOS={}; UCAST=[]; await db.auth.signOut(); CLASSMATES=[];EVENTS=[];HISTORY=[]; document.getElementById('modalRoot').innerHTML=''; await refreshAuth(); show('login');}
 let SHOW_PAST=false;
 function togglePast(){SHOW_PAST=!SHOW_PAST; renderEvents();}
 function renderEvents(){
   const el=document.getElementById('eventsList'); if(!EVENTS.length){el.innerHTML='Zatiaľ žiadne stretnutia.';return;}
   const future=EVENTS.filter(e=>new Date(e.datum)>=new Date(new Date().toISOString().slice(0,10)));
   const next=future[0]||EVENTS[EVENTS.length-1];
-  document.getElementById('nextEvent').innerHTML='<b>'+fmtDate(next.datum)+'</b> o <b>'+esc((next.cas||'17:00').slice(0,5))+'</b> • '+esc(next.miesto||'')+' • '+esc(next.popis||'')+'<div class="row" style="margin-top:8px">'+((myRole==='Admin'||myRole==='Editor')?'<button class="btn" onclick="openMail()">Pripraviť pozvánku e-mailom</button>':'')+'</div>';
+  document.getElementById('nextEvent').innerHTML='<b>'+fmtDate(next.datum)+'</b> o <b>'+esc((next.cas||'17:00').slice(0,5))+'</b> • '+esc(next.miesto||'')+' • '+esc(next.popis||'')+'<div class="row" style="margin-top:8px">'+ucastBtns(next)+((myRole==='Admin'||myRole==='Editor')?'<button class="btn" onclick="openMail()">Pripraviť pozvánku e-mailom</button>':'')+'</div>';
   const today=new Date().toISOString().slice(0,10);
   const isAdmin=(myRole==='Admin');
   const card=e=>{
@@ -293,7 +293,7 @@ function renderEvents(){
     const vids=(minule&&e.video_url)?String(e.video_url).split(/\s+/).filter(u=>/^https:\/\//i.test(u)):[];
     const vu=vids.map((u,i)=>'<a class="btn2" style="text-decoration:none;display:inline-block" href="'+esc(u)+'" target="_blank" rel="noopener">'+(vids.length>1?'Video '+(i+1):'Video zo stretnutia')+'</a>').join('');
     const adm=canEditEvent(e)?'<button class="btn2" onclick="editEvent(\''+esc(e.id)+'\')">Upraviť</button><button class="btn2" onclick="deleteEvent(\''+esc(e.id)+'\')">Zmazať</button>':'';
-    return '<div class="card"><b>'+fmtDate(e.datum)+'</b> o '+esc((e.cas||'').slice(0,5))+' • '+esc(e.miesto||'')+'<p>'+esc(e.popis||'')+'</p><div class="row">'+gps+fu+vu+adm+'</div></div>';
+    return '<div class="card"><b>'+fmtDate(e.datum)+'</b> o '+esc((e.cas||'').slice(0,5))+' • '+esc(e.miesto||'')+'<p>'+esc(e.popis||'')+'</p><div class="row">'+gps+fu+vu+ucastBtns(e)+adm+'</div></div>';
   };
   const up=EVENTS.filter(e=>e.datum>=today).sort((a,b)=>a.datum.localeCompare(b.datum));
   const past=EVENTS.filter(e=>e.datum<today).sort((a,b)=>b.datum.localeCompare(a.datum));
@@ -454,6 +454,101 @@ async function nhNahraj(){
   }catch(e){ msg.textContent='Chyba: '+e.message; }
   NAHRAT_BUSY=false; btn.disabled=false;
   initNahrat(vybrany);
+}
+let UCAST=[];
+const UC_STAVY=['zúčastním sa','možno','mám záujem','nezúčastním sa'];
+const UC_DOPRAVA=['auto','taxi','MHD','pešo','bicykel'], UC_JEDLO=['mäsité','bezmäsité','bezlepkové'], UC_NAPOJ=['nealko','pivo','víno','káva','čaj'];
+function todayBA(){return new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Bratislava'});}
+function ucastMozno(e){return myRole==='Admin'||e.datum>todayBA();}
+function mojaUcast(e){return myProfile?UCAST.find(u=>u.event_id===e.id&&u.classmate_id===myProfile.id):null;}
+async function loadUcast(){
+  if(!db||!myProfile){UCAST=[];return;}
+  try{const r=await db.from('ucast').select('*'); if(r.error) throw r.error; UCAST=r.data||[];}catch(e){UCAST=[]; console.warn(e);}
+  renderEvents();
+}
+function ucastBtns(e){
+  if(!myProfile||e.datum<todayBA()) return '';
+  const m=mojaUcast(e), n=UCAST.filter(u=>u.event_id===e.id).length;
+  let h='';
+  if(ucastMozno(e)) h+='<button class="btn" onclick="openUcast(\''+esc(e.id)+'\')">'+(m?'Moja účasť: '+esc(m.stav)+' (zmeniť)':'Prihlásiť sa na stretnutie')+'</button>';
+  else if(m) h+='<span class="badge">Moja účasť: '+esc(m.stav)+' (uzavreté)</span>';
+  else h+='<span class="badge">Prihlasovanie je uzavreté</span>';
+  h+='<button class="btn2" onclick="openPrehlad(\''+esc(e.id)+'\')">Prehľad účasti ('+n+')</button>';
+  return h;
+}
+function ucastData(e){
+  const byId={}; CLASSMATES.forEach(c=>{byId[c.id]=c;});
+  const rows=UCAST.filter(u=>u.event_id===e.id&&byId[u.classmate_id]);
+  rows.sort((a,b)=>UC_STAVY.indexOf(a.stav)-UC_STAVY.indexOf(b.stav)||(byId[a.classmate_id].priezvisko||'').localeCompare(byId[b.classmate_id].priezvisko||'','sk'));
+  const bez=CLASSMATES.filter(c=>!isDead(c)&&!rows.some(u=>u.classmate_id===c.id));
+  return {rows:rows,bez:bez,byId:byId};
+}
+function openUcast(eid,cid,back){
+  const e=EVENTS.find(x=>String(x.id)===String(eid)); if(!e||!myProfile) return;
+  const who=cid||myProfile.id;
+  if(who!==myProfile.id&&myRole!=='Admin') return;
+  if(!ucastMozno(e)){alert('Prihlásenie na toto stretnutie je už uzavreté (zmeniť sa dá najneskôr 1 deň pred stretnutím).');return;}
+  const c=CLASSMATES.find(x=>x.id===who)||{meno:'',priezvisko:''};
+  const u=UCAST.find(x=>x.event_id===e.id&&x.classmate_id===who)||{stav:'',doprava:[],jedlo:[],napoj:[],poznamka:''};
+  const chk=(name,arr,sel)=>arr.map(v=>'<label style="display:inline-flex;align-items:center;gap:6px;margin:4px 14px 4px 0"><input type="checkbox" style="width:auto;margin:0" name="'+name+'" value="'+esc(v)+'" '+((sel||[]).indexOf(v)>=0?'checked':'')+'>'+esc(v)+'</label>').join('');
+  document.getElementById('modalRoot').innerHTML='<div class="modal" onclick="if(event.target===this)closeModal()"><div><button class="x" onclick="closeModal()">×</button>'
+    +'<h2>Účasť na stretnutí</h2><p><b>'+fmtDate(e.datum)+'</b> o '+esc((e.cas||'').slice(0,5))+' • '+esc(e.miesto||'')+'</p>'
+    +(who!==myProfile.id?'<p><b>Odpoveď za:</b> '+esc(c.meno)+' '+esc(c.priezvisko)+'</p>':'')
+    +'<label>Zúčastním sa?</label><select id="ucStav"><option value="">- vyber -</option>'+UC_STAVY.map(v=>'<option value="'+esc(v)+'" '+(u.stav===v?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select>'
+    +'<label>Doprava</label><div>'+chk('ucDoprava',UC_DOPRAVA,u.doprava)+'</div>'
+    +'<label>Jedlo</label><div>'+chk('ucJedlo',UC_JEDLO,u.jedlo)+'</div>'
+    +'<label>Nápoj</label><div>'+chk('ucNapoj',UC_NAPOJ,u.napoj)+'</div>'
+    +'<label>Poznámka (napríklad: mám záujem o …)</label><textarea id="ucPozn" rows="3" maxlength="500">'+esc(u.poznamka||'')+'</textarea>'
+    +'<div class="row" style="margin-top:8px"><button class="btn" onclick="saveUcast(\''+esc(e.id)+'\',\''+esc(who)+'\','+(back?'true':'false')+')">Uložiť</button>'
+    +(u.stav?'<button class="btn2" onclick="deleteUcast(\''+esc(e.id)+'\',\''+esc(who)+'\','+(back?'true':'false')+')">Zrušiť odpoveď</button>':'')
+    +'<button class="btn2" onclick="closeModal()">Zavrieť</button></div></div></div>';
+}
+async function saveUcast(eid,who,back){
+  const e=EVENTS.find(x=>String(x.id)===String(eid)); if(!e) return;
+  if(!ucastMozno(e)){alert('Prihlásenie je už uzavreté.');return;}
+  const stav=document.getElementById('ucStav').value; if(!stav){alert('Vyber, či sa zúčastníš.');return;}
+  const get=n=>[...document.querySelectorAll('input[name="'+n+'"]:checked')].map(x=>x.value);
+  const row={event_id:e.id,classmate_id:who,stav:stav,doprava:get('ucDoprava'),jedlo:get('ucJedlo'),napoj:get('ucNapoj'),poznamka:(document.getElementById('ucPozn').value||'').trim().slice(0,500)||null,updated_at:new Date().toISOString()};
+  const r=await db.from('ucast').upsert(row,{onConflict:'event_id,classmate_id'}).select('event_id');
+  if(r.error||!r.data||!r.data.length){alert('Uloženie sa nepodarilo'+(r.error?': '+r.error.message:'. Skontroluj, či je prihlasovanie ešte otvorené.'));return;}
+  closeModal(); await loadUcast(); if(back) openPrehlad(eid);
+}
+async function deleteUcast(eid,who,back){
+  const e=EVENTS.find(x=>String(x.id)===String(eid)); if(!e) return;
+  if(!confirm('Naozaj zrušiť odpoveď?')) return;
+  const r=await db.from('ucast').delete().eq('event_id',e.id).eq('classmate_id',who).select('event_id');
+  if(r.error||!r.data||!r.data.length){alert('Zrušenie sa nepodarilo'+(r.error?': '+r.error.message:'. Skontroluj, či je prihlasovanie ešte otvorené.'));return;}
+  closeModal(); await loadUcast(); if(back) openPrehlad(eid);
+}
+function openPrehlad(eid){
+  const e=EVENTS.find(x=>String(x.id)===String(eid)); if(!e||!myProfile) return;
+  const d=ucastData(e), rows=d.rows, admin=(myRole==='Admin');
+  const pocet=s=>rows.filter(u=>u.stav===s).length;
+  const prichadza=rows.filter(u=>u.stav==='zúčastním sa'||u.stav==='možno');
+  const sum=(pole,mozn)=>mozn.map(v=>({v:v,n:prichadza.filter(u=>(u[pole]||[]).indexOf(v)>=0).length})).filter(x=>x.n).map(x=>esc(x.v)+': '+x.n).join(' • ')||'-';
+  const td='padding:6px 8px;border-bottom:1px solid #E8E2D8;vertical-align:top;text-align:left';
+  const tr=rows.map(u=>{const c=d.byId[u.classmate_id];
+    return '<tr><td style="'+td+'">'+esc(c.meno)+' '+esc(c.priezvisko)+'</td><td style="'+td+'"><b>'+esc(u.stav)+'</b></td><td style="'+td+'">'+esc((u.doprava||[]).join(', '))+'</td><td style="'+td+'">'+esc((u.jedlo||[]).join(', '))+'</td><td style="'+td+'">'+esc((u.napoj||[]).join(', '))+'</td><td style="'+td+'">'+esc(u.poznamka||'')+'</td>'+(admin?'<td style="'+td+'"><button class="btn2" style="padding:4px 10px" onclick="openUcast(\''+esc(e.id)+'\',\''+esc(u.classmate_id)+'\',true)">Upraviť</button></td>':'')+'</tr>';}).join('');
+  const th=['Meno','Účasť','Doprava','Jedlo','Nápoj','Poznámka'].concat(admin?['']:[]).map(x=>'<th style="'+td+'">'+x+'</th>').join('');
+  const bezHtml=d.bez.length?d.bez.map(c=>admin?'<button class="btn2" style="padding:4px 10px;margin:2px" onclick="openUcast(\''+esc(e.id)+'\',\''+esc(c.id)+'\',true)">'+esc(c.meno)+' '+esc(c.priezvisko)+'</button>':'<span class="chip">'+esc(c.meno)+' '+esc(c.priezvisko)+'</span>').join(' '):'Všetci odpovedali.';
+  document.getElementById('modalRoot').innerHTML='<div class="modal" onclick="if(event.target===this)closeModal()"><div style="max-width:980px"><button class="x" onclick="closeModal()">×</button>'
+    +'<h2>Prehľad účasti</h2><p><b>'+fmtDate(e.datum)+'</b> • '+esc(e.miesto||'')+'</p>'
+    +'<p><b>Zúčastním sa:</b> '+pocet('zúčastním sa')+' • <b>Možno:</b> '+pocet('možno')+' • <b>Mám záujem:</b> '+pocet('mám záujem')+' • <b>Nezúčastním sa:</b> '+pocet('nezúčastním sa')+' • <b>Bez odpovede:</b> '+d.bez.length+'</p>'
+    +'<p style="font-size:14px"><b>Pri tých, čo prídu alebo možno (spolu '+prichadza.length+'):</b><br>Doprava: '+sum('doprava',UC_DOPRAVA)+'<br>Jedlo: '+sum('jedlo',UC_JEDLO)+'<br>Nápoj: '+sum('napoj',UC_NAPOJ)+'</p>'
+    +(rows.length?'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:14px"><thead><tr>'+th+'</tr></thead><tbody>'+tr+'</tbody></table></div>':'<p>Zatiaľ sa nikto neprihlásil.</p>')
+    +'<h3>Zatiaľ bez odpovede</h3><div>'+bezHtml+'</div>'
+    +'<div class="row" style="margin-top:10px">'+(admin?'<button class="btn2" onclick="exportUcast(\''+esc(e.id)+'\')">Stiahnuť tabuľku (CSV)</button>':'')+'<button class="btn2" onclick="closeModal()">Zavrieť</button></div></div></div>';
+}
+function exportUcast(eid){
+  const e=EVENTS.find(x=>String(x.id)===String(eid)); if(!e||myRole!=='Admin') return;
+  const d=ucastData(e);
+  const lines=[['Meno','Priezvisko','Účasť','Doprava','Jedlo','Nápoj','Poznámka']];
+  d.rows.forEach(u=>{const c=d.byId[u.classmate_id]; lines.push([c.meno,c.priezvisko,u.stav,(u.doprava||[]).join(', '),(u.jedlo||[]).join(', '),(u.napoj||[]).join(', '),u.poznamka||'']);});
+  d.bez.forEach(c=>lines.push([c.meno,c.priezvisko,'bez odpovede','','','','']));
+  const bezpecne=x=>{let t=String(x==null?'':x); if(/^[=+\-@]/.test(t)) t="'"+t; return '"'+t.replace(/"/g,'""')+'"';};
+  const csv='﻿'+lines.map(r=>r.map(bezpecne).join(';')).join('\r\n');
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})); a.download='ucast_'+e.datum+'.csv';
+  document.body.appendChild(a); a.click(); a.remove();
 }
 let PHOTOS={};
 async function loadPhotos(){
