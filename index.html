@@ -67,6 +67,7 @@ body.anon [data-nav]{display:none}
 <button onclick="show('tabulka')" data-nav="tabulka">Tabuľka spolužiakov</button>
 <button onclick="show('historia')" data-nav="historia">História</button>
 <button onclick="show('odkazy')" data-nav="odkazy">Odkazy</button>
+<button id="meAvatar" class="hidden" onclick="openMe()" title="Môj profil" style="width:40px;height:40px;padding:0;border-radius:50%;overflow:hidden;border:2px solid #C9B79C;background:#EEF2EC;font-weight:700;color:#5E6F5D;cursor:pointer;flex:none"></button>
 </div>
 <div class="wrap" style="padding-bottom:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
 <span id="authBox" class="badge">Neprihlásený</span>
@@ -217,14 +218,14 @@ async function refreshAuth(){
   if(currentUser){
     const {data:kk}=await db.rpc('kontakty'); const em=(currentUser.email||'').toLowerCase(); const mine=(kk||[]).find(k=>(k.email||'').toLowerCase()===em||(k.email2||'').toLowerCase()===em); let prof=null; if(mine){const {data:pp}=await db.from('classmates').select('id,meno,priezvisko').eq('id',mine.id).maybeSingle(); prof=pp?Object.assign({},pp,{opravnenie:mine.opravnenie}):null;}
     myProfile=prof||null; myRole=prof?(prof.opravnenie||'Štandard'):'navstevnik'; realRole=myRole; if(realRole==='Admin'&&VIEW_STD){myRole='Štandard';}
-    document.getElementById('authBox').textContent='Prihlásený: '+(prof?prof.meno+' '+prof.priezvisko:currentUser.email)+' • Rola: '+myRole+(realRole==='Admin'&&VIEW_STD?' (náhľad)':'');
+    document.getElementById('authBox').textContent='Prihlásený: '+(prof?prof.meno+' '+prof.priezvisko:currentUser.email)+' • Rola: '+myRole+(realRole==='Admin'&&VIEW_STD?' (náhľad)':''); renderMe();
     const vb=document.getElementById('viewBtn'); if(vb){vb.classList.toggle('hidden',realRole!=='Admin'); vb.textContent=VIEW_STD?'Vrátiť sa na Admina':'Zobraziť ako Štandard';}
     document.getElementById('logoutBtn').classList.remove('hidden');
     document.getElementById('loginBtn').classList.add('hidden'); document.getElementById('regBtn').classList.add('hidden');
     document.getElementById('eventForm').classList.toggle('hidden',!myProfile);
     document.getElementById('historyForm').classList.toggle('hidden',!(myRole==='Admin'||myRole==='Editor'));
   } else {
-    document.getElementById('authBox').textContent='Neprihlásený';
+    document.getElementById('authBox').textContent='Neprihlásený'; renderMe();
     document.getElementById('logoutBtn').classList.add('hidden'); realRole='navstevnik'; VIEW_STD=false;
     const vb2=document.getElementById('viewBtn'); if(vb2) vb2.classList.add('hidden');
     document.getElementById('loginBtn').classList.remove('hidden'); document.getElementById('regBtn').classList.remove('hidden');
@@ -555,13 +556,21 @@ function exportUcast(eid){
   document.body.appendChild(a); a.click(); a.remove();
 }
 let PHOTOS={};
+function renderMe(){
+  const b=document.getElementById('meAvatar'); if(!b) return;
+  if(!myProfile){b.classList.add('hidden');b.innerHTML='';return;}
+  b.classList.remove('hidden');
+  const u=PHOTOS[myProfile.id];
+  b.innerHTML=u?'<img src="'+esc(u)+'" alt="" style="width:100%;height:100%;object-fit:cover;display:block">':esc(((myProfile.meno||'')[0]||'')+((myProfile.priezvisko||'')[0]||''));
+}
+function openMe(){const c=myProfile&&CLASSMATES.find(x=>x.id===myProfile.id); if(c) openProfile(c);}
 async function loadPhotos(){
   if(!db||!myProfile||!CLASSMATES.length) return;
   try{
     const r=await db.storage.from('profilovky').createSignedUrls(CLASSMATES.map(c=>c.id+'.jpg'),3600);
     if(r.error||!r.data) return;
     const m={}; r.data.forEach(x=>{ if(x.signedUrl&&!x.error&&x.path){ m[x.path.replace(/\.jpg$/,'')]=x.signedUrl; } });
-    PHOTOS=m; renderSeats(); renderTable();
+    PHOTOS=m; renderSeats(); renderTable(); renderMe();
   }catch(e){}
 }
 async function cropSquare(file,size,quality){
