@@ -380,7 +380,7 @@ const SVG_BACK='<svg viewBox="0 0 46 58" width="46" height="58"><path d="M3 58C3
 let EDIT_SEATS=false, SEL_ID=null;
 function svgFront(c){const ini=((c.meno||'?')[0]+(c.priezvisko||'?')[0]).toUpperCase();const u=PHOTOS[c.id];
   const head=u?'<defs><clipPath id="cp'+esc(c.id)+'"><circle cx="23" cy="18" r="13"/></clipPath></defs><image href="'+esc(u)+'" x="10" y="5" width="26" height="26" preserveAspectRatio="xMidYMid slice" clip-path="url(#cp'+esc(c.id)+')"/><circle cx="23" cy="18" r="13" fill="none" stroke="#C9B79C" stroke-width="1.5"/>'
-  :'<circle cx="23" cy="18" r="13" fill="#F1E3D0" stroke="#C9B79C" stroke-width="1.5"/><text x="23" y="22" text-anchor="middle" font-family="Arial" font-weight="700" font-size="11" fill="#333">'+ini+'</text>';
+  :'<circle cx="23" cy="18" r="13" fill="#F1E3D0" stroke="#C9B79C" stroke-width="1.5"/><text x="23" y="22" text-anchor="middle" font-family="Arial" font-weight="700" font-size="11" fill="#333">'+esc(ini)+'</text>';
   return '<svg viewBox="0 0 46 58" width="46" height="58" style="transition:transform .2s"><path d="M3 58C3 40 12 32 23 32C34 32 43 40 43 58Z" fill="#8FA68E"/>'+head+'</svg>';}
 const UPLOAD_URL='https://script.google.com/macros/s/AKfycbz0Kxja83fNtMKi1dxI1GOAV3ie2OO6kHeDgLh_rSq0fVurZcsGaA5BUGHb5zCR6t0/exec';
 let NAHRAT_BUSY=false;
@@ -618,9 +618,9 @@ function roomHtml(rows,turned,q,edit){
         const hl=c&&q&&(c.meno+' '+c.priezvisko).toLowerCase().includes(q);
         const sel=c&&edit&&SEL_ID===c.id;
         let figAttr='';
-        if(c&&edit){figAttr=' draggable="true" ondragstart="dragStart(event,\''+c.id+'\')" title="'+c.meno+' '+c.priezvisko+'"';}
-        else if(c){figAttr=' onclick="openProfileById(\''+c.id+'\')" title="'+c.meno+' '+c.priezvisko+'"';}
-        h+='<div class="slot"'+attrs+'><div class="fig'+(dead?' dead':'')+(hl?' hl':'')+(sel?' sel':'')+'" style="--d:'+(idx*0.035).toFixed(2)+'s"'+figAttr+'><div class="inner"><div class="face back">'+SVG_BACK+'</div><div class="face front">'+(c?svgFront(c)+'<div class="nm">'+c.priezvisko+'</div>'+(dead?'<span class="kz">✝</span>':''):SVG_BACK)+'</div></div></div></div>';
+        if(c&&edit){figAttr=' draggable="true" ondragstart="dragStart(event,\''+c.id+'\')" title="'+esc(c.meno+' '+c.priezvisko)+'"';}
+        else if(c){figAttr=' onclick="openProfileById(\''+c.id+'\')" title="'+esc(c.meno+' '+c.priezvisko)+'"';}
+        h+='<div class="slot"'+attrs+'><div class="fig'+(dead?' dead':'')+(hl?' hl':'')+(sel?' sel':'')+'" style="--d:'+(idx*0.035).toFixed(2)+'s"'+figAttr+'><div class="inner"><div class="face back">'+SVG_BACK+'</div><div class="face front">'+(c?svgFront(c)+'<div class="nm">'+esc(c.priezvisko)+'</div>'+(dead?'<span class="kz">✝</span>':''):SVG_BACK)+'</div></div></div></div>';
       });
       h+='</div>';
     }
@@ -675,18 +675,18 @@ function renderSeats(){
     if(edit){ h+='<p style="font-size:13px;color:var(--mut)">Presuň spolužiaka ťahaním na iné miesto, alebo klikni na neho a potom na lavicu. Na obsadené miesto = vymenia sa.</p>'; }
   }
   h+=roomHtml(rows,true,q,edit);
-  if(loose.length){ h+='<h3>Bez určeného miesta</h3>'+loose.map(c=>'<span class="chip'+(edit&&SEL_ID===c.id?' sel':'')+'"'+(edit?' draggable="true" ondragstart="dragStart(event,\''+c.id+'\')" onclick="selectSeat(\''+c.id+'\')"':' onclick="openProfileById(\''+c.id+'\')"')+'>'+c.meno+' '+c.priezvisko+(isDead(c)?' ✝':'')+'</span>').join(''); }
+  if(loose.length){ h+='<h3>Bez určeného miesta</h3>'+loose.map(c=>'<span class="chip'+(edit&&SEL_ID===c.id?' sel':'')+'"'+(edit?' draggable="true" ondragstart="dragStart(event,\''+c.id+'\')" onclick="selectSeat(\''+c.id+'\')"':' onclick="openProfileById(\''+c.id+'\')"')+'>'+esc(c.meno+' '+c.priezvisko)+(isDead(c)?' ✝':'')+'</span>').join(''); }
   v.innerHTML=h;
   document.getElementById('teachers').innerHTML=['Gruniková - učiteľka','Tarajová Skladanová - učiteľka','Eva Králová - učiteľka'].map(x=>'<span class="badge">'+x+'</span>').join(' ');
 }
 function openProfileByName(n){const c=CLASSMATES.find(x=>x.meno+' '+x.priezvisko===n); if(c) openProfile(c);}
 function renderTable(q=''){
   const rows=CLASSMATES.filter(c=>(c.meno+' '+c.priezvisko).toLowerCase().includes(q.toLowerCase()));
-  document.getElementById('tbody').innerHTML=rows.map(c=>'<tr style="'+(isDead(c)?'background:#F0F0F0':'')+'"><td>'+(PHOTOS[c.id]?'<img src="'+esc(PHOTOS[c.id])+'" alt="" style="width:28px;height:28px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:6px">':'')+c.meno+'</td><td>'+c.priezvisko+(isDead(c)?' '+kriz(c):'')+'</td><td>'+(c['vydatá']||'')+'</td><td>'+(c.sedenie||'')+'</td><td>'+(canSeeContact(c)?(skr(c,'email')?'<i>skryté</i>':(c.email||'-')):'len pre prihlásených')+'</td></tr>').join('');
+  document.getElementById('tbody').innerHTML=rows.map(c=>'<tr style="'+(isDead(c)?'background:#F0F0F0':'')+'"><td>'+(PHOTOS[c.id]?'<img src="'+esc(PHOTOS[c.id])+'" alt="" style="width:28px;height:28px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:6px">':'')+esc(c.meno)+'</td><td>'+esc(c.priezvisko)+(isDead(c)?' '+kriz(c):'')+'</td><td>'+esc(c['vydatá']||'')+'</td><td>'+esc(c.sedenie||'')+'</td><td>'+(canSeeContact(c)?(skr(c,'email')?'<i>skryté</i>':esc(c.email||'-')):'len pre prihlásených')+'</td></tr>').join('');
   document.getElementById('tableNote').textContent=myRole==='navstevnik'?'Neprihlásený: vidíš len mená a sedenie, bez kontaktov a fotiek.':'Prihlásený: vidíš kontakty.';
 }
 function renderRecipients(){
-  document.getElementById('recipients').innerHTML=CLASSMATES.filter(c=>!isDead(c)&&c.email).map(c=>'<label style="display:block"><input type="checkbox" class="rec" value="'+c.email+'"> '+c.meno+' '+c.priezvisko+'</label>').join('');
+  document.getElementById('recipients').innerHTML=CLASSMATES.filter(c=>!isDead(c)&&c.email).map(c=>'<label style="display:block"><input type="checkbox" class="rec" value="'+esc(c.email)+'"> '+esc(c.meno+' '+c.priezvisko)+'</label>').join('');
 }
 function selectAll(v){document.querySelectorAll('.rec').forEach(c=>c.checked=v);}
 async function sendMsg(){
