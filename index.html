@@ -62,7 +62,7 @@ body.anon [data-nav]{display:none}
 <button onclick="show('domov')" class="active" data-nav="domov">Domov</button>
 <button onclick="show('stretnutia')" data-nav="stretnutia">Stretnutia</button>
 <a id="navFotky" class="navlink hidden" data-nav="fotky" href="#" target="_blank" rel="noopener">Galéria</a>
-<a id="navNahrat" class="navlink hidden" data-nav="nahrat-gd" href="#" target="_blank" rel="noopener" title="Potrebuješ Google účet. Bez neho pošli fotky cez WhatsApp.">Nahrať fotky</a>
+<button onclick="show('nahrat')" data-nav="nahrat">Nahrať fotky</button>
 <button onclick="show('trieda')" data-nav="trieda">Naša trieda</button>
 <button onclick="show('tabulka')" data-nav="tabulka">Tabuľka spolužiakov</button>
 <button onclick="show('historia')" data-nav="historia">História</button>
@@ -82,7 +82,7 @@ body.anon [data-nav]{display:none}
 <p>Digitálny triedny album pre spolužiakov, ktorí sa stále stretávajú. Spomienky, fotografie, plány a všetky cesty späť k sebe.</p>
 <div class="row"><button class="btn" onclick="show('stretnutia')">Pozrieť stretnutia →</button><button class="btn2" onclick="show('tabulka');document.querySelector('#tabulka input').focus()">Nájsť spolužiaka</button></div>
 <p><b id="countClass">37</b> spolužiakov &nbsp;•&nbsp; <b>10</b> učiteľov &nbsp;•&nbsp; <b>348+</b> fotiek v archíve</p>
-<p style="font-size:13px;color:var(--mut)">Menu <b>Galéria</b> otvorí náš archív na Google Drive. Fotky môžeš pridať cez <b>Nahrať fotky</b> (potrebuješ Google účet) alebo ich pošli cez WhatsApp.</p></div>
+<p style="font-size:13px;color:var(--mut)">Menu <b>Galéria</b> otvorí náš archív na Google Drive. Fotky môžeš pridať cez <b>Nahrať fotky</b> (stačí byť prihlásený).</p></div>
 <div class="card"><h2>Najbližšie stretnutie</h2><div id="nextEvent">Načítavam...</div></div>
 <div class="card hidden" id="newestAlbum"><h2>Najnovší album fotiek</h2><p id="newestAlbumName" style="margin:0 0 10px"></p><a id="newestAlbumLink" class="btn" style="text-decoration:none;display:inline-block" href="#" target="_blank" rel="noopener">Otvoriť na Google Drive</a></div>
 </section>
@@ -120,6 +120,15 @@ body.anon [data-nav]{display:none}
 <input id="searchSeat" placeholder="Hľadaj meno" oninput="renderSeats()"><div id="virtual"></div>
 <h3>Učitelia</h3><div id="teachers"></div></div></section>
 <section id="tabulka" class="hidden"><div class="card"><h2>Tabuľka spolužiakov</h2><p id="tableNote"></p><input placeholder="Hľadaj meno..." oninput="renderTable(this.value)"><div style="overflow:auto"><table><thead><tr><th>Meno</th><th>Priezvisko</th><th>Vydatá</th><th>Sedenie</th><th>Kontakt</th></tr></thead><tbody id="tbody"></tbody></table></div></div></section>
+<section id="nahrat" class="hidden"><div class="card"><h2>Nahrať fotky</h2>
+<p style="font-size:13px;color:var(--mut)">Fotky sa uložia na náš Google Drive. Naraz najviac 100 fotiek. Počas nahrávania nezatváraj stránku. Videá patria na YouTube, odkaz pošli správcovi.</p>
+<label>Dátum, kedy fotky vznikli</label><input type="date" id="nhDatum">
+<label>Priečinok</label><select id="nhPriecinok" onchange="nhZmenPriecinok()"><option>Načítavam…</option></select>
+<div id="nhNovyBox" class="hidden"><label>Názov nového priečinka (napríklad dátum stretnutia alebo miesto a rok)</label><input id="nhNovyNazov" maxlength="60"></div>
+<label>Komentár (povinný, podľa neho fotky rozpoznáme)</label><textarea id="nhKomentar" rows="3" maxlength="300"></textarea>
+<label>Fotky</label><input type="file" id="nhFotky" accept="image/*" multiple>
+<div class="row" style="margin-top:8px"><button class="btn" id="nhBtn" onclick="nhNahraj()">Nahrať</button></div>
+<p id="nhInfo" style="font-size:14px"></p></div></section>
 <section id="historia" class="hidden"><div class="card"><h2>História</h2><div id="historyList">Načítavam...</div>
 <div id="historyForm" class="hidden"><h3>Pridať minulú akciu (Editor / Admin)</h3><label>Dátum</label><input type="date" id="hDate"><label>Miesto</label><input id="hPlace"><label>Popis</label><textarea id="hDesc"></textarea><button class="btn" onclick="addHistory()">Pridať</button></div></div></section>
 <section id="odkazy" class="hidden"><div class="card"><h2>Odkazy</h2><p>Zosnulí (✝) sa automaticky nezobrazujú v príjemcoch.</p>
@@ -159,7 +168,7 @@ async function initSupabase(){
 }
 let CLASSMATES=[], EVENTS=[], HISTORY=[];
 let currentUser=null, myProfile=null, myRole='navstevnik', realRole='navstevnik', VIEW_STD=false;
-function show(id){document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));document.getElementById(id).classList.remove('hidden');document.querySelectorAll('[data-nav]').forEach(b=>b.classList.toggle('active',b.getAttribute('data-nav')===id)); if(id==='trieda'&&typeof replayRoom==='function'){replayRoom();} if(id==='galeria'&&typeof loadGallery==='function'){loadGallery();}}
+function show(id){document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));document.getElementById(id).classList.remove('hidden');document.querySelectorAll('[data-nav]').forEach(b=>b.classList.toggle('active',b.getAttribute('data-nav')===id)); if(id==='trieda'&&typeof replayRoom==='function'){replayRoom();} if(id==='galeria'&&typeof loadGallery==='function'){loadGallery();} if(id==='nahrat'&&typeof initNahrat==='function'){initNahrat();}}
 function fmtDate(d){if(!d)return'';const x=new Date(d+'T00:00:00');return String(x.getDate()).padStart(2,'0')+'.'+String(x.getMonth()+1).padStart(2,'0')+'.'+x.getFullYear();}
 function isDead(c){return c.stav==='už nežije';}
 function kriz(c){return isDead(c)?'✝'+(c.umrtie?' '+fmtDate(c.umrtie):''):'';}
@@ -167,7 +176,7 @@ async function loadSettings(){
   try{
     const r=await db.from('nastavenia').select('kluc,hodnota');
     const m={}; (r.data||[]).forEach(x=>{m[x.kluc]=x.hodnota;});
-    [['navFotky','archiv_url'],['navNahrat','mix_url']].forEach(([id,k])=>{
+    [['navFotky','archiv_url']].forEach(([id,k])=>{
       const a=document.getElementById(id); if(!a) return;
       if(m[k]){a.href=m[k]; a.classList.remove('hidden');} else {a.href='#'; a.classList.add('hidden');}
     });
@@ -181,7 +190,7 @@ async function loadSettings(){
     }
   }catch(e){}
 }
-function clearSettings(){['navFotky','navNahrat'].forEach(id=>{const a=document.getElementById(id); if(a){a.href='#'; a.classList.add('hidden');}}); const al=document.getElementById('albumyList'); if(al) al.innerHTML=''; const na=document.getElementById('newestAlbum'); if(na) na.classList.add('hidden');}
+function clearSettings(){['navFotky'].forEach(id=>{const a=document.getElementById(id); if(a){a.href='#'; a.classList.add('hidden');}}); const al=document.getElementById('albumyList'); if(al) al.innerHTML=''; const na=document.getElementById('newestAlbum'); if(na) na.classList.add('hidden');}
 async function loadAll(){
   loadSettings();
   if(!db) return;
@@ -368,6 +377,84 @@ function svgFront(c){const ini=((c.meno||'?')[0]+(c.priezvisko||'?')[0]).toUpper
   const head=u?'<defs><clipPath id="cp'+esc(c.id)+'"><circle cx="23" cy="18" r="13"/></clipPath></defs><image href="'+esc(u)+'" x="10" y="5" width="26" height="26" preserveAspectRatio="xMidYMid slice" clip-path="url(#cp'+esc(c.id)+')"/><circle cx="23" cy="18" r="13" fill="none" stroke="#C9B79C" stroke-width="1.5"/>'
   :'<circle cx="23" cy="18" r="13" fill="#F1E3D0" stroke="#C9B79C" stroke-width="1.5"/><text x="23" y="22" text-anchor="middle" font-family="Arial" font-weight="700" font-size="11" fill="#333">'+ini+'</text>';
   return '<svg viewBox="0 0 46 58" width="46" height="58" style="transition:transform .2s"><path d="M3 58C3 40 12 32 23 32C34 32 43 40 43 58Z" fill="#8FA68E"/>'+head+'</svg>';}
+const UPLOAD_URL='https://script.google.com/macros/s/AKfycbz0Kxja83fNtMKi1dxI1GOAV3ie2OO6kHeDgLh_rSq0fVurZcsGaA5BUGHb5zCR6t0/exec';
+let NAHRAT_BUSY=false;
+async function gsPost(obj){
+  const ses=await db.auth.getSession(); const token=ses.data.session&&ses.data.session.access_token;
+  if(!token) throw new Error('Nie si prihlásený.');
+  const r=await fetch(UPLOAD_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({token:token},obj))});
+  if(!r.ok) throw new Error('server odpovedal chybou '+r.status);
+  const j=await r.json(); if(!j.ok) throw new Error(j.chyba||'neznáma chyba'); return j;
+}
+async function initNahrat(vyber){
+  const sel=document.getElementById('nhPriecinok'); if(!sel||NAHRAT_BUSY) return;
+  const info=document.getElementById('nhInfo');
+  try{
+    const j=await gsPost({akcia:'zoznam'});
+    const cur=sel.value;
+    sel.innerHTML=j.priecinky.map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('')+'<option value="__novy__">➕ Nový priečinok…</option>';
+    if(vyber&&j.priecinky.indexOf(vyber)>=0) sel.value=vyber; else if(cur) sel.value=cur;
+    if(!sel.value) sel.selectedIndex=0;
+    nhZmenPriecinok();
+  }catch(e){ if(info) info.textContent='Zoznam priečinkov sa nepodarilo načítať: '+e.message; }
+}
+function nhZmenPriecinok(){const n=document.getElementById('nhPriecinok').value==='__novy__'; document.getElementById('nhNovyBox').classList.toggle('hidden',!n);}
+async function nhZmensi(file,maxSide,quality){
+  const url=URL.createObjectURL(file);
+  try{
+    const img=await new Promise((ok,no)=>{const i=new Image(); i.onload=()=>ok(i); i.onerror=()=>no(new Error('súbor sa nedá prečítať ako obrázok')); i.src=url;});
+    const k=Math.min(1,maxSide/Math.max(img.naturalWidth,img.naturalHeight));
+    const cv=document.createElement('canvas'); cv.width=Math.round(img.naturalWidth*k); cv.height=Math.round(img.naturalHeight*k);
+    cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+    const blob=await new Promise(ok=>cv.toBlob(ok,'image/jpeg',quality));
+    if(!blob) throw new Error('zmenšenie zlyhalo');
+    return blob;
+  } finally { URL.revokeObjectURL(url); }
+}
+function nhBase64(blob){return new Promise((ok,no)=>{const r=new FileReader(); r.onload=()=>ok(String(r.result).split(',')[1]); r.onerror=()=>no(new Error('čítanie súboru zlyhalo')); r.readAsDataURL(blob);});}
+async function nhNahraj(){
+  if(NAHRAT_BUSY) return;
+  if(!myProfile){alert('Nahrávať môže len prihlásený spolužiak.');return;}
+  const inp=document.getElementById('nhFotky'), files=[...(inp.files||[])];
+  const d=document.getElementById('nhDatum').value, kom=document.getElementById('nhKomentar').value.trim();
+  let prie=document.getElementById('nhPriecinok').value; const novy=document.getElementById('nhNovyNazov').value.trim();
+  const msg=document.getElementById('nhInfo'), btn=document.getElementById('nhBtn');
+  if(!d){alert('Vyplň dátum.');return;}
+  if(kom.length<3){alert('Komentár je povinný. Napíš aspoň pár slov, podľa ktorých fotky rozpoznáme.');return;}
+  if(prie==='__novy__'&&novy.length<3){alert('Napíš názov nového priečinka.');return;}
+  if(!files.length){alert('Vyber fotky.');return;}
+  if(files.length>100){alert('Naraz sa dá nahrať najviac 100 fotiek. Vybral si '+files.length+'.');return;}
+  const zle=files.filter(f=>!/^image\//.test(f.type)); if(zle.length){alert('Niektoré súbory nie sú obrázky: '+zle.slice(0,3).map(f=>f.name).join(', '));return;}
+  NAHRAT_BUSY=true; btn.disabled=true;
+  const datumTxt=fmtDate(d), autor=myProfile.meno+' '+myProfile.priezvisko;
+  let vybrany=prie;
+  try{
+    if(prie==='__novy__'){ msg.textContent='Vytváram priečinok…'; const j=await gsPost({akcia:'novy',nazov:novy}); prie=j.nazov; vybrany=prie; }
+    let ok=0, fail=0, hotove=0, idx=0; const chyby=[];
+    const upd=()=>{msg.textContent='Nahrávam… hotových '+hotove+' z '+files.length+' (nepodarilo sa: '+fail+'). Nezatváraj túto stránku.';};
+    upd();
+    const worker=async()=>{
+      while(idx<files.length){
+        const i=idx++; const f=files[i];
+        try{
+          const blob=await nhZmensi(f,3000,0.85); const b64=await nhBase64(blob);
+          const nazovSuboru=d+' '+autor+' '+String(i+1).padStart(3,'0')+' '+kom.substring(0,40);
+          let done=false, lastErr='';
+          for(let t=0;t<2&&!done;t++){
+            try{ await gsPost({akcia:'nahraj',priecinok:prie,datum:datumTxt,autor:autor,komentar:kom,nazovSuboru:nazovSuboru,mime:'image/jpeg',data:b64}); done=true; }catch(e){ lastErr=e.message; }
+          }
+          if(done) ok++; else { fail++; chyby.push(f.name+': '+lastErr); }
+        }catch(e){ fail++; chyby.push(f.name+': '+e.message); }
+        hotove++; upd();
+      }
+    };
+    await Promise.all([worker(),worker(),worker()]);
+    msg.textContent='Hotovo: nahratých '+ok+' z '+files.length+' do priečinka „'+prie+'“.'+(fail?' Nepodarilo sa '+fail+': '+chyby.slice(0,3).join('; ')+(chyby.length>3?' …':''):'');
+    if(!fail){ inp.value=''; document.getElementById('nhNovyNazov').value=''; }
+  }catch(e){ msg.textContent='Chyba: '+e.message; }
+  NAHRAT_BUSY=false; btn.disabled=false;
+  initNahrat(vybrany);
+}
 let PHOTOS={};
 async function loadPhotos(){
   if(!db||!myProfile||!CLASSMATES.length) return;
