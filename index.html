@@ -456,7 +456,7 @@ async function nhNahraj(){
   initNahrat(vybrany);
 }
 let UCAST=[];
-const UC_STAVY=['zúčastním sa','možno','mám záujem','nezúčastním sa'];
+const UC_STAVY=['zúčastním sa','možno','mám záujem','nezúčastním sa','nevyhovuje mi termín'];
 const UC_DOPRAVA=['auto','taxi','MHD','pešo','bicykel'], UC_JEDLO=['mäsité','bezmäsité','bezlepkové'], UC_NAPOJ=['nealko','pivo','víno','káva','čaj'];
 function todayBA(){return new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Bratislava'});}
 function ucastMozno(e){return myRole==='Admin'||e.datum>todayBA();}
@@ -498,7 +498,7 @@ function openUcast(eid,cid,back){
     +'<label>Doprava</label><div>'+chk('ucDoprava',UC_DOPRAVA,u.doprava)+'</div>'
     +'<label>Jedlo</label><div>'+chk('ucJedlo',UC_JEDLO,u.jedlo)+'</div>'
     +'<label>Nápoj</label><div>'+chk('ucNapoj',UC_NAPOJ,u.napoj)+'</div>'
-    +'<label>Poznámka (napríklad: mám záujem o …)</label><textarea id="ucPozn" rows="3" maxlength="500">'+esc(u.poznamka||'')+'</textarea>'
+    +'<label>Poznámka (napríklad: mám záujem o … alebo aký termín by mi vyhovoval)</label><textarea id="ucPozn" rows="3" maxlength="500">'+esc(u.poznamka||'')+'</textarea>'
     +'<div class="row" style="margin-top:8px"><button class="btn" onclick="saveUcast(\''+esc(e.id)+'\',\''+esc(who)+'\','+(back?'true':'false')+')">Uložiť</button>'
     +(u.stav?'<button class="btn2" onclick="deleteUcast(\''+esc(e.id)+'\',\''+esc(who)+'\','+(back?'true':'false')+')">Zrušiť odpoveď</button>':'')
     +'<button class="btn2" onclick="closeModal()">Zavrieť</button></div></div></div>';
@@ -533,7 +533,7 @@ function openPrehlad(eid){
   const bezHtml=d.bez.length?d.bez.map(c=>admin?'<button class="btn2" style="padding:4px 10px;margin:2px" onclick="openUcast(\''+esc(e.id)+'\',\''+esc(c.id)+'\',true)">'+esc(c.meno)+' '+esc(c.priezvisko)+'</button>':'<span class="chip">'+esc(c.meno)+' '+esc(c.priezvisko)+'</span>').join(' '):'Všetci odpovedali.';
   document.getElementById('modalRoot').innerHTML='<div class="modal" onclick="if(event.target===this)closeModal()"><div style="max-width:980px"><button class="x" onclick="closeModal()">×</button>'
     +'<h2>Prehľad účasti</h2><p><b>'+fmtDate(e.datum)+'</b> • '+esc(e.miesto||'')+'</p>'
-    +'<p><b>Zúčastním sa:</b> '+pocet('zúčastním sa')+' • <b>Možno:</b> '+pocet('možno')+' • <b>Mám záujem:</b> '+pocet('mám záujem')+' • <b>Nezúčastním sa:</b> '+pocet('nezúčastním sa')+' • <b>Bez odpovede:</b> '+d.bez.length+'</p>'
+    +'<p><b>Zúčastním sa:</b> '+pocet('zúčastním sa')+' • <b>Možno:</b> '+pocet('možno')+' • <b>Mám záujem:</b> '+pocet('mám záujem')+' • <b>Nezúčastním sa:</b> '+pocet('nezúčastním sa')+' • <b>Nevyhovuje termín:</b> '+pocet('nevyhovuje mi termín')+' • <b>Bez odpovede:</b> '+d.bez.length+'</p>'
     +'<p style="font-size:14px"><b>Pri tých, čo prídu alebo možno (spolu '+prichadza.length+'):</b><br>Doprava: '+sum('doprava',UC_DOPRAVA)+'<br>Jedlo: '+sum('jedlo',UC_JEDLO)+'<br>Nápoj: '+sum('napoj',UC_NAPOJ)+'</p>'
     +(rows.length?'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:14px"><thead><tr>'+th+'</tr></thead><tbody>'+tr+'</tbody></table></div>':'<p>Zatiaľ sa nikto neprihlásil.</p>')
     +'<h3>Zatiaľ bez odpovede</h3><div>'+bezHtml+'</div>'
