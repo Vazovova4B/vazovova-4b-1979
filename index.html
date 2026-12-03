@@ -23,6 +23,7 @@ h1{font-family:'Playfair Display',serif;font-size:44px;margin:6px 0}h2{font-fami
 .seat.dead{background:#E5E5E5;filter:grayscale(1)} .ribbon{background:#111;color:#fff;font-size:11px;padding:2px 6px;border-radius:6px;display:inline-block}
 table{width:100%;border-collapse:collapse}th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;font-size:14px}
 input,select,textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;margin:6px 0;font-family:Inter}
+input[type=checkbox],input[type=radio]{width:auto;padding:0;margin:0;flex:none}
 .badge{display:inline-block;background:#EEF2EC;border:1px solid var(--line);padding:3px 8px;border-radius:999px;font-size:12px}
 .row{display:flex;gap:8px;flex-wrap:wrap}.hidden{display:none}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;z-index:40;padding:20px;overflow:auto}
@@ -686,7 +687,7 @@ function renderTable(q=''){
   document.getElementById('tableNote').textContent=myRole==='navstevnik'?'Neprihlásený: vidíš len mená a sedenie, bez kontaktov a fotiek.':'Prihlásený: vidíš kontakty.';
 }
 function renderRecipients(){
-  document.getElementById('recipients').innerHTML=CLASSMATES.filter(c=>!isDead(c)&&c.email).map(c=>'<label style="display:block"><input type="checkbox" class="rec" value="'+esc(c.email)+'"> '+esc(c.meno+' '+c.priezvisko)+'</label>').join('');
+  document.getElementById('recipients').innerHTML=CLASSMATES.filter(c=>!isDead(c)&&c.email).map(c=>'<label style="display:flex;align-items:center;gap:8px;margin:4px 0"><input type="checkbox" class="rec" value="'+esc(c.email)+'"> '+esc(c.meno+' '+c.priezvisko)+'</label>').join('');
 }
 function selectAll(v){document.querySelectorAll('.rec').forEach(c=>c.checked=v);}
 async function sendMsg(){
