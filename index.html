@@ -75,6 +75,7 @@ body.anon [data-nav]{display:none}
 <button class="btn2" style="width:auto" id="loginBtn" onclick="show('login')">Prihlásiť</button>
 <button class="btn2" style="width:auto" id="regBtn" onclick="show('registracia')">Registrovať</button>
 <button class="btn2 hidden" style="width:auto" id="viewBtn" onclick="toggleView()">Zobraziť ako Štandard</button>
+<button class="btn hidden" style="width:auto" id="appPozvBtn" onclick="openAppPozvanka()">Pozvánka do aplikácie</button>
 <button class="btn2 hidden" style="width:auto" id="logoutBtn" onclick="doLogout()">Odhlásiť sa</button>
 </div></header>
 <main class="wrap">
@@ -238,6 +239,7 @@ async function refreshAuth(){
   renderTable(); renderSeats();
 }
 function applyGate(){
+  const ab=document.getElementById('appPozvBtn'); if(ab) ab.classList.toggle('hidden',!(myProfile&&myRole==='Admin'));
   const member=!!myProfile;
   document.body.classList.toggle('anon',!member);
   if(!member){ clearSettings(); clearGallery(); PHOTOS={}; }
@@ -867,7 +869,7 @@ async function odosliPozvanku(eid,typ){
   try{
     const j=await gsPost({akcia:'pozvanka',event:String(eid),typ:typ,prijemcovia:ids,predmet:predmet,text:text});
     m.textContent='Odoslané: '+j.odoslane+(j.zlyhali&&j.zlyhali.length?'. Nepodarilo sa: '+j.zlyhali.join(', '):'')+(j.potvrdenie?'. Potvrdenie sme ti poslali e-mailom.':'. Potvrdzovací e-mail sa nepodarilo poslať.');
-  }catch(x){m.textContent='Chyba: '+x.message+'. Pred ďalším pokusom skontroluj v Prehľade účasti, komu už e-mail odišiel.'; btn.disabled=false;}
+  }catch(x){m.textContent='Chyba: '+x.message+'. Pred ďalším pokusom skontroluj v prehľade (Obnoviť), komu už e-mail odišiel.'; btn.disabled=false;}
   POZV_BUSY=false;
 }
 async function loadPozvStat(eid){
@@ -891,6 +893,37 @@ function pozvVyber(co){document.querySelectorAll('input[name="stKomu"]').forEach
   x.checked=co==='odp'?x.dataset.odp==='0':(pride&&x.dataset[co]==='0');});}
 function pozvNapisat(eid){const ids=[...document.querySelectorAll('input[name="stKomu"]:checked')].map(x=>x.value); if(!ids.length){alert('Najprv vyber spolužiakov.');return;} openPozvanka(eid,ids);}
 async function pozvObnov(eid){await loadUcast(); openPrehlad(eid);}
+// ===== POZVANKA DO APLIKACIE (len Admin) =====
+let APP_STAV=[];
+function appText(){return 'Milí spolužiaci,\n\nspustili sme stránku našej triedy 4.B Vazovova 1979. Nájdete na nej stretnutia, spolužiakov a fotky.\n\nAko sa zaregistrovať:\n1. Kliknite na odkaz nižšie a potom na Registrovať.\n2. Zadajte e-mail, na ktorý vám prišla táto správa, a zvoľte si heslo (aspoň 6 znakov).\n3. Potvrďte registráciu v e-maile, ktorý vám príde (pozrite aj SPAM).\n4. Prihláste sa.\n\n'+APP_URL+'\n\nTeším sa na vás!\n'+(myProfile.meno+' '+myProfile.priezvisko);}
+function appNavrh(){try{return JSON.parse(localStorage.getItem('appPozvanka'))||{};}catch(x){return {};}}
+function appUloz(){try{localStorage.setItem('appPozvanka',JSON.stringify({p:document.getElementById('pzPredmet').value,t:document.getElementById('pzText').value}));}catch(x){}}
+function appPovodny(){if(!confirm('Zahodiť úpravy a vrátiť pôvodný text?'))return; try{localStorage.removeItem('appPozvanka');}catch(x){} document.getElementById('pzPredmet').value='Pozvánka na stránku triedy 4.B Vazovova 1979'; document.getElementById('pzText').value=appText();}
+function appSkupina(s){return s.prihlaseny?'prihlaseny':s.registrovany?(s.potvrdeny?'registrovany':'nepotvrdeny'):(s.pozvany?'nereagoval':'nepozvany');}
+const APP_NAZVY={nepozvany:'nepozvaný',nereagoval:'pozvaný, nereagoval',nepotvrdeny:'registrácia nepotvrdená',registrovany:'zaregistrovaný',prihlaseny:'prihlásil sa'};
+async function openAppPozvanka(){
+  if(!myProfile||myRole!=='Admin') return;
+  const r=await db.rpc('app_stav'); if(r.error){alert('Prehľad sa nepodarilo načítať: '+r.error.message);return;}
+  APP_STAV=(r.data||[]).filter(s=>{const c=CLASSMATES.find(x=>String(x.id)===String(s.classmate_id)); return c&&!isDead(c);});
+  APP_STAV.sort((a,b)=>pozvMeno(a.classmate_id).localeCompare(pozvMeno(b.classmate_id),'sk'));
+  const n=f=>APP_STAV.filter(f).length, cas=t=>t?new Date(t).toLocaleString('sk-SK',{timeZone:'Europe/Bratislava',dateStyle:'short',timeStyle:'short'}):'-';
+  const td='padding:5px 8px;border-bottom:1px solid #E8E2D8;text-align:left';
+  const tr=APP_STAV.map(s=>'<tr><td style="'+td+'">'+(s.ma_email?'<input type="checkbox" style="width:auto;margin:0" name="pzKomu" value="'+esc(s.classmate_id)+'" data-sk="'+appSkupina(s)+'" data-poz="'+(s.pozvany?1:0)+'" onchange="pozvPocet()">':'')+'</td><td style="'+td+'">'+esc(pozvMeno(s.classmate_id))+'</td><td style="'+td+'"><b>'+(s.ma_email||s.registrovany?APP_NAZVY[appSkupina(s)]:'bez e-mailu')+'</b></td><td style="'+td+'">'+cas(s.pozvany)+'</td><td style="'+td+'">'+cas(s.pripomenuty)+'</td><td style="'+td+'">'+cas(s.registrovany)+'</td><td style="'+td+'">'+cas(s.prihlaseny)+'</td></tr>').join('');
+  const d=appNavrh(), b=(k,t)=>'<button class="btn2" onclick="appVyber(\''+k+'\')">'+t+'</button>';
+  document.getElementById('modalRoot').innerHTML='<div class="modal"><div style="max-width:980px"><button class="x" onclick="closeModal()">×</button><h2>Pozvánka do aplikácie</h2>'
+    +'<p>Spolužiakov: <b>'+APP_STAV.length+'</b> • pozvaní: <b>'+n(s=>s.pozvany)+'</b> • zaregistrovaní: <b>'+n(s=>s.registrovany)+'</b> • prihlásili sa: <b>'+n(s=>s.prihlaseny)+'</b> • pozvaní bez reakcie: <b>'+n(s=>appSkupina(s)==='nereagoval')+'</b> • bez e-mailu: <b>'+n(s=>!s.ma_email)+'</b></p>'
+    +'<label>Predmet</label><input id="pzPredmet" maxlength="150" oninput="appUloz()" value="'+esc(d.p||'Pozvánka na stránku triedy 4.B Vazovova 1979')+'">'
+    +'<label>Text (úpravy sa pamätajú v tomto prehliadači)</label><textarea id="pzText" rows="14" maxlength="4000" oninput="appUloz()">'+esc(d.t||appText())+'</textarea>'
+    +'<div class="row"><button class="btn2" onclick="appPovodny()">Obnoviť pôvodný text</button></div>'
+    +'<h3>Príjemcovia (<span id="pzPocet">0</span>)</h3><div class="row">'+b('vsetci','Všetci')+b('nepozvany','Nepozvaní')+b('nereagoval','Bez reakcie')+b('nepotvrdeny','Nepotvrdená registrácia')+b('nikto','Zrušiť výber')+'</div>'
+    +'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:14px"><thead><tr>'+['','Meno','Stav','Pozvaný','Pripomenutý','Registrácia','Posledné prihlásenie'].map(x=>'<th style="'+td+'">'+x+'</th>').join('')+'</tr></thead><tbody>'+tr+'</tbody></table></div>'
+    +'<div class="row" style="margin-top:8px"><button class="btn" id="pzBtn" onclick="appOdosli()">Odoslať vybraným</button><button class="btn2" onclick="openAppPozvanka()">Obnoviť prehľad</button><button class="btn2" onclick="closeModal()">Zavrieť</button></div><p id="pzMsg"></p></div></div>';
+}
+function appVyber(k){document.querySelectorAll('input[name="pzKomu"]').forEach(x=>{x.checked=k==='vsetci'||x.dataset.sk===k;}); pozvPocet();}
+function appOdosli(){
+  const v=[...document.querySelectorAll('input[name="pzKomu"]:checked')];
+  odosliPozvanku('app',v.length&&v.every(x=>x.dataset.poz==='1')?'pripomienka':'pozvanka');
+}
 // CR#5: odkaz ?stretnutie=<id> si zapamatame aj cez potvrdenie e-mailu (localStorage, 7 dni)
 (function(){try{const u=new URL(location.href), id=u.searchParams.get('stretnutie'); if(!id) return;
   localStorage.setItem('stretnutie',JSON.stringify({id:id.slice(0,64),t:Date.now()}));
