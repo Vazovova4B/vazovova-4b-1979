@@ -63,6 +63,7 @@ body.anon [data-nav]{display:none}
 <button onclick="show('domov')" class="active" data-nav="domov">Domov</button>
 <button onclick="show('stretnutia')" data-nav="stretnutia">Stretnutia</button>
 <a id="navFotky" class="navlink hidden" data-nav="fotky" href="#" target="_blank" rel="noopener">Galéria</a>
+<button onclick="openAlbumy()" data-nav="albumyKom">Fotky a komentáre</button>
 <button onclick="show('nahrat')" data-nav="nahrat">Nahrať fotky</button>
 <button onclick="show('trieda')" data-nav="trieda">Naša trieda</button>
 <button onclick="show('tabulka')" data-nav="tabulka">Tabuľka spolužiakov</button>
@@ -137,7 +138,7 @@ body.anon [data-nav]{display:none}
 <section id="odkazy" class="hidden"><div class="card"><h2>Odkazy</h2><div class="row"><a class="btn2" style="text-decoration:none" href="https://facebook.com" target="_blank" rel="noopener">Facebook</a><a class="btn2" style="text-decoration:none" href="https://instagram.com" target="_blank" rel="noopener">Instagram</a><a class="btn2" style="text-decoration:none" href="https://youtube.com" target="_blank" rel="noopener">YouTube</a><a class="btn2" style="text-decoration:none" href="https://whatsapp.com" target="_blank" rel="noopener">WhatsApp</a></div>
 </div></section>
 </main>
-<p style="text-align:center;font-size:12px;color:#888;margin:20px 0">Verzia stránky: <b>S-2026-12-07-1</b></p>
+<p style="text-align:center;font-size:12px;color:#888;margin:20px 0">Verzia stránky: <b>S-2026-12-12-2</b></p>
 <div id="modalRoot"></div><div id="lightboxRoot"></div>
 <script>
 // ===== SUPABASE - BEZ KLUCOV V SUBORE =====
@@ -291,7 +292,7 @@ function renderEvents(){
   const el=document.getElementById('eventsList'); if(!EVENTS.length){el.innerHTML='Zatiaľ žiadne stretnutia.';return;}
   const future=EVENTS.filter(e=>new Date(e.datum)>=new Date(new Date().toISOString().slice(0,10)));
   const next=future[0]||EVENTS[EVENTS.length-1];
-  document.getElementById('nextEvent').innerHTML='<b>'+fmtDate(next.datum)+'</b> o <b>'+esc((next.cas||'17:00').slice(0,5))+'</b> • '+esc(next.miesto||'')+' • '+esc(next.popis||'')+'<div class="row" style="margin-top:8px">'+ucastBtns(next)+pozvBtn(next)+'</div>';
+  document.getElementById('nextEvent').innerHTML='<b>'+fmtDate(next.datum)+'</b> o <b>'+esc((next.cas||'17:00').slice(0,5))+'</b> • '+esc(next.miesto||'')+' • '+esc(next.popis||'')+'<div class="row" style="margin-top:8px">'+ucastBtns(next)+fotkyBtn(next)+pozvBtn(next)+'</div>';
   const today=new Date().toISOString().slice(0,10);
   const isAdmin=(myRole==='Admin');
   const card=e=>{
@@ -301,7 +302,7 @@ function renderEvents(){
     const vids=(minule&&e.video_url)?String(e.video_url).split(/\s+/).filter(u=>/^https:\/\//i.test(u)):[];
     const vu=vids.map((u,i)=>'<a class="btn2" style="text-decoration:none;display:inline-block" href="'+esc(u)+'" target="_blank" rel="noopener">'+(vids.length>1?'Video '+(i+1):'Video zo stretnutia')+'</a>').join('');
     const adm=canEditEvent(e)?'<button class="btn2" onclick="editEvent(\''+esc(e.id)+'\')">Upraviť</button><button class="btn2" onclick="deleteEvent(\''+esc(e.id)+'\')">Zmazať</button>':'';
-    return '<div class="card"><b>'+fmtDate(e.datum)+'</b> o '+esc((e.cas||'').slice(0,5))+' • '+esc(e.miesto||'')+'<p>'+esc(e.popis||'')+'</p><div class="row">'+gps+fu+vu+ucastBtns(e)+pozvBtn(e)+adm+'</div></div>';
+    return '<div class="card"><b>'+fmtDate(e.datum)+'</b> o '+esc((e.cas||'').slice(0,5))+' • '+esc(e.miesto||'')+'<p>'+esc(e.popis||'')+'</p><div class="row">'+gps+fu+vu+ucastBtns(e)+fotkyBtn(e)+pozvBtn(e)+adm+'</div></div>';
   };
   const up=EVENTS.filter(e=>e.datum>=today).sort((a,b)=>a.datum.localeCompare(b.datum));
   const past=EVENTS.filter(e=>e.datum<today).sort((a,b)=>b.datum.localeCompare(a.datum));
@@ -924,6 +925,82 @@ function appVyber(k){document.querySelectorAll('input[name="pzKomu"]').forEach(x
 function appOdosli(){
   const v=[...document.querySelectorAll('input[name="pzKomu"]:checked')];
   odosliPozvanku('app',v.length&&v.every(x=>x.dataset.poz==='1')?'pripomienka':'pozvanka');
+}
+// ===== FOTKY A KOMENTARE (z Google Drive: Fotky/Stretavky/<dd.mm.rrrr>) =====
+let FOTO={naz:'',list:[],kom:[],back:null,tok:0};
+const FOTO_ID=/^[A-Za-z0-9_-]{10,80}$/;
+function fotoMini(id,sz){return FOTO_ID.test(id)?'https://drive.google.com/thumbnail?id='+id+'&sz=w'+sz:'';}
+function fotkyBtn(e){return myProfile?'<button class="btn2" onclick="openFotky(\''+esc(e.id)+'\')">Fotky a komentáre</button>':'';}
+async function nacitajKomentare(){
+  try{const r=await db.from('komentare').select('*').eq('typ','foto').order('created_at'); if(r.error) throw r.error; FOTO.kom=r.data||[];}
+  catch(x){FOTO.kom=[]; console.warn(x);}
+}
+function fotoOkno(telo){document.getElementById('modalRoot').innerHTML='<div class="modal" onclick="if(event.target===this)closeModal()"><div style="max-width:980px"><button class="x" onclick="closeModal()">×</button><h2>Fotky a komentáre</h2>'+telo+'</div></div>';}
+function openFotky(eid){
+  const e=EVENTS.find(x=>String(x.id)===String(eid)); if(!e||!myProfile) return;
+  fotoNacitaj({priecinok:fmtDate(e.datum)},fmtDate(e.datum)+' • '+(e.miesto||''),'Pre toto stretnutie zatiaľ nie sú fotky v priečinku '+fmtDate(e.datum)+'. Fotky nájdeš aj cez menu Fotky a komentáre.',null);
+}
+async function fotoNacitaj(req,titul,prazdne,spat){
+  FOTO.naz=titul; FOTO.back=spat; const t=++FOTO.tok;
+  fotoOkno('<p><b>'+esc(titul)+'</b></p><p id="fotoMsg">Načítavam fotky...</p>');
+  try{
+    const j=await gsPost(Object.assign({akcia:'fotky'},req));
+    FOTO.list=(j.fotky||[]).filter(f=>FOTO_ID.test(f.id));
+    await nacitajKomentare();
+    if(FOTO.tok!==t) return;
+    if(!j.existuje||!FOTO.list.length){const m=document.getElementById('fotoMsg'); if(m) m.innerHTML=esc(prazdne||'V priečinku nie sú fotky.')+(spat?'<br><button class="btn2" style="margin-top:8px" onclick="openAlbumy()">← Späť na priečinky</button>':''); return;}
+    fotoMriezka();
+  }catch(x){const m=document.getElementById('fotoMsg'); if(m) m.textContent='Fotky sa nepodarilo načítať: '+x.message;}
+}
+let ALBUMY_KOM=[];
+async function openAlbumy(){
+  if(!myProfile){alert('Fotky môže prezerať len prihlásený spolužiak.');return;}
+  const t=++FOTO.tok;
+  fotoOkno('<p id="fotoMsg">Načítavam priečinky...</p>');
+  try{
+    const j=await gsPost({akcia:'strom'}); if(FOTO.tok!==t) return;
+    ALBUMY_KOM=(j.priecinky||[]).filter(p=>FOTO_ID.test(p.id));
+    const riadky=ALBUMY_KOM.map((p,i)=>'<div style="padding:3px 0 3px '+(p.hlbka*18)+'px">'+(p.pocet?'<button class="btn2" style="padding:6px 12px;text-align:left" onclick="fotoPriecinok('+i+')">'+esc(p.nazov)+' <small>('+p.pocet+')</small></button>':'<span style="color:#888;padding:6px 12px;display:inline-block">'+esc(p.nazov)+' <small>(prázdny)</small></span>')+'</div>').join('');
+    fotoOkno('<p style="font-size:13px;color:var(--mut)">Vyber priečinok. Číslo je počet fotiek.</p>'+(riadky||'<p>Zatiaľ tu nie sú žiadne priečinky.</p>')+'<div class="row" style="margin-top:10px"><button class="btn2" onclick="closeModal()">Zavrieť</button></div>');
+  }catch(x){const m=document.getElementById('fotoMsg'); if(m) m.textContent='Priečinky sa nepodarilo načítať: '+x.message;}
+}
+function fotoPriecinok(i){const p=ALBUMY_KOM[i]; if(!p) return; fotoNacitaj({priecinokId:p.id},p.cesta,'V priečinku nie sú fotky.',true);}
+function fotoPocet(id){return FOTO.kom.filter(k=>k.cielovy_id===id).length;}
+function fotoMriezka(){
+  const bunky=FOTO.list.map((f,i)=>{const n=fotoPocet(f.id);
+    return '<button type="button" onclick="fotoOtvor('+i+')" style="position:relative;padding:0;border:0;background:#EEF2EC;border-radius:8px;overflow:hidden;cursor:pointer;aspect-ratio:1/1"><img loading="lazy" src="'+esc(fotoMini(f.id,300))+'" alt="" style="width:100%;height:100%;object-fit:cover;display:block">'+(n?'<span style="position:absolute;right:6px;bottom:6px;background:#3E5A3C;color:#fff;border-radius:12px;padding:2px 8px;font-size:12px">'+n+'</span>':'')+'</button>';}).join('');
+  document.getElementById('modalRoot').innerHTML='<div class="modal" onclick="if(event.target===this)closeModal()"><div style="max-width:980px"><button class="x" onclick="closeModal()">×</button><h2>Fotky a komentáre</h2><p><b>'+esc(FOTO.naz)+'</b> • fotiek: '+FOTO.list.length+'</p>'
+    +'<p style="font-size:13px;color:var(--mut)">Klikni na fotku, zväčší sa a môžeš ju okomentovať. Číslo na fotke je počet komentárov.</p>'
+    +'<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px">'+bunky+'</div>'
+    +'<div class="row" style="margin-top:10px">'+(FOTO.back?'<button class="btn2" onclick="openAlbumy()">← Späť na priečinky</button>':'')+'<button class="btn2" onclick="closeModal()">Zavrieť</button></div></div></div>';
+}
+function fotoOtvor(i){
+  const f=FOTO.list[i]; if(!f) return;
+  const kk=FOTO.kom.filter(k=>k.cielovy_id===f.id);
+  const cas=t=>new Date(t).toLocaleString('sk-SK',{timeZone:'Europe/Bratislava',dateStyle:'short',timeStyle:'short'});
+  const zoznam=kk.map(k=>{const moj=myProfile&&k.classmate_id===myProfile.id; const kto=pozvMeno(k.classmate_id);
+    return '<div style="padding:8px 0;border-bottom:1px solid #E8E2D8"><b>'+esc(kto)+'</b> <small style="color:#888">'+cas(k.created_at)+'</small>'+((moj||myRole==='Admin')?' <button class="btn2" style="padding:2px 8px;font-size:12px" onclick="fotoZmaz('+i+',\''+esc(k.id)+'\')">Zmazať</button>':'')+'<div style="white-space:pre-wrap">'+esc(k.text)+'</div></div>';}).join('')||'<p style="color:#888">Zatiaľ žiadny komentár.</p>';
+  document.getElementById('modalRoot').innerHTML='<div class="modal" onclick="if(event.target===this)closeModal()"><div style="max-width:980px"><button class="x" onclick="closeModal()">×</button>'
+    +'<div class="row" style="margin-bottom:8px"><button class="btn2" onclick="fotoMriezka()">← Späť na fotky</button>'+(i>0?'<button class="btn2" onclick="fotoOtvor('+(i-1)+')">‹</button>':'')+(i<FOTO.list.length-1?'<button class="btn2" onclick="fotoOtvor('+(i+1)+')">›</button>':'')+'<span style="align-self:center;font-size:13px;color:#888">'+(i+1)+' / '+FOTO.list.length+'</span></div>'
+    +'<img src="'+esc(fotoMini(f.id,1400))+'" alt="" style="max-width:100%;max-height:70vh;display:block;margin:0 auto;border-radius:8px">'
+    +'<h3>Komentáre ('+kk.length+')</h3>'+zoznam
+    +'<label>Tvoj komentár (napríklad: na fotke vľavo som ja)</label><textarea id="fotoText" rows="3" maxlength="1000"></textarea>'
+    +'<div class="row" style="margin-top:8px"><button class="btn" id="fotoBtn" onclick="fotoPridaj('+i+')">Pridať komentár</button></div><p id="fotoMsg2" style="font-size:13px"></p></div></div>';
+}
+async function fotoPridaj(i){
+  const f=FOTO.list[i]; if(!f||!myProfile) return;
+  const t=(document.getElementById('fotoText').value||'').trim(), m=document.getElementById('fotoMsg2'), b=document.getElementById('fotoBtn');
+  if(!t){m.textContent='Napíš komentár.';return;}
+  b.disabled=true;
+  const r=await db.from('komentare').insert([{typ:'foto',cielovy_id:f.id,classmate_id:myProfile.id,text:t.slice(0,1000)}]);
+  if(r.error){m.textContent='Komentár sa nepodarilo uložiť: '+r.error.message; b.disabled=false; return;}
+  await nacitajKomentare(); fotoOtvor(i);
+}
+async function fotoZmaz(i,kid){
+  if(!confirm('Naozaj zmazať komentár?')) return;
+  const r=await db.from('komentare').delete().eq('id',kid).select('id');
+  if(r.error||!r.data||!r.data.length){alert('Komentár sa nepodarilo zmazať'+(r.error?': '+r.error.message:'.'));return;}
+  await nacitajKomentare(); fotoOtvor(i);
 }
 // CR#5: odkaz ?stretnutie=<id> si zapamatame aj cez potvrdenie e-mailu (localStorage, 7 dni)
 (function(){try{const u=new URL(location.href), id=u.searchParams.get('stretnutie'); if(!id) return;
