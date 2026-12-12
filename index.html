@@ -88,6 +88,7 @@ body.anon [data-nav]{display:none}
 <p><b id="countClass">37</b> spolužiakov &nbsp;•&nbsp; <b>10</b> učiteľov &nbsp;•&nbsp; <b>348+</b> fotiek v archíve</p>
 <p style="font-size:13px;color:var(--mut)">Menu <b>Galéria</b> otvorí náš archív na Google Drive. Fotky môžeš pridať cez <b>Nahrať fotky</b> (stačí byť prihlásený).</p></div>
 <div class="card"><h2>Najbližšie stretnutie</h2><div id="nextEvent">Načítavam...</div></div>
+<div class="card hidden" id="kronikaCard"><h2>Kronika v číslach</h2><div id="kronikaStat"></div></div>
 <div class="card hidden" id="newestAlbum"><h2>Najnovší album fotiek</h2><p id="newestAlbumName" style="margin:0 0 10px"></p><a id="newestAlbumLink" class="btn" style="text-decoration:none;display:inline-block" href="#" target="_blank" rel="noopener">Otvoriť na Google Drive</a></div>
 </section>
 <section id="login"><div class="card"><h2>Prihlásenie</h2>
@@ -138,7 +139,7 @@ body.anon [data-nav]{display:none}
 <section id="odkazy" class="hidden"><div class="card"><h2>Odkazy</h2><div class="row"><a class="btn2" style="text-decoration:none" href="https://facebook.com" target="_blank" rel="noopener">Facebook</a><a class="btn2" style="text-decoration:none" href="https://instagram.com" target="_blank" rel="noopener">Instagram</a><a class="btn2" style="text-decoration:none" href="https://youtube.com" target="_blank" rel="noopener">YouTube</a><a class="btn2" style="text-decoration:none" href="https://whatsapp.com" target="_blank" rel="noopener">WhatsApp</a></div>
 </div></section>
 </main>
-<p style="text-align:center;font-size:12px;color:#888;margin:20px 0">Verzia stránky: <b>S-2026-12-12-2</b></p>
+<p style="text-align:center;font-size:12px;color:#888;margin:20px 0">Verzia stránky: <b>S-2026-12-12-3</b></p>
 <div id="modalRoot"></div><div id="lightboxRoot"></div>
 <script>
 // ===== SUPABASE - BEZ KLUCOV V SUBORE =====
@@ -215,7 +216,7 @@ async function loadAll(){
     EVENTS=ev.data||[]; HISTORY=hi.data||[];
     document.getElementById('countClass').textContent=CLASSMATES.length;
     if(badge) badge.textContent='Načítané zo Supabase: '+CLASSMATES.length+' spolužiakov';
-    renderEvents(); renderHistory(); renderSeats(); renderTable(); renderPhotos(); loadPhotos(); loadUcast(); otvorOdkaz();
+    renderEvents(); renderHistory(); renderSeats(); renderTable(); renderPhotos(); loadPhotos(); loadUcast(); otvorOdkaz(); nacitajStatistiku();
   }catch(e){ if(badge) badge.textContent='Nepodarilo sa načítať Supabase: '+e.message+' - skontroluj SUPABASE_URL a SUPABASE_ANON_KEY a RLS politiky'; }
 }
 async function refreshAuth(){
@@ -1001,6 +1002,18 @@ async function fotoZmaz(i,kid){
   const r=await db.from('komentare').delete().eq('id',kid).select('id');
   if(r.error||!r.data||!r.data.length){alert('Komentár sa nepodarilo zmazať'+(r.error?': '+r.error.message:'.'));return;}
   await nacitajKomentare(); fotoOtvor(i);
+}
+// ===== KRONIKA V CISLACH =====
+function dlazdice(s,fotky){
+  const d=(n,t)=>'<div style="background:#EEF2EC;border-radius:12px;padding:10px 14px;min-width:120px;flex:1"><div style="font-size:26px;font-weight:700;color:#3E5A3C">'+esc(n)+'</div><div style="font-size:13px;color:#666">'+esc(t)+'</div></div>';
+  return '<div style="display:flex;flex-wrap:wrap;gap:8px">'+d(s.stretnutia,'stretnutí')+d(fotky===null?'…':fotky,'fotiek')+d(s.komentare,'komentárov')+'</div>'
+   +'<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">'+d(s.zaregistrovani+' z '+s.spoluziaci,'zaregistrovaných')+d(s.neregistrovani,'ešte neregistrovaných')+d(s.prihlaseni,'už sa prihlásilo')+d(s.aktivni7,'prihlásených za 7 dní')+'</div>';
+}
+async function nacitajStatistiku(){
+  const card=document.getElementById('kronikaCard'), box=document.getElementById('kronikaStat'); if(!card||!db||!myProfile) return;
+  let s; try{const r=await db.rpc('kronika_statistika'); if(r.error) throw r.error; s=r.data;}catch(x){console.warn(x); return;}
+  box.innerHTML=dlazdice(s,null); card.classList.remove('hidden');
+  try{const j=await gsPost({akcia:'statistika'}); box.innerHTML=dlazdice(s,j.fotky);}catch(x){console.warn(x); box.innerHTML=dlazdice(s,'?');}
 }
 // CR#5: odkaz ?stretnutie=<id> si zapamatame aj cez potvrdenie e-mailu (localStorage, 7 dni)
 (function(){try{const u=new URL(location.href), id=u.searchParams.get('stretnutie'); if(!id) return;
