@@ -2,7 +2,8 @@
 <html lang="sk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Gymnázium Vazovova 4.B 1979 - Spolužiaci</title>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase.js"></script>
+<script>if(!window.supabase){document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"><\/script>');}</script>
 <style>
 :root{--bg:#FAF8F4;--card:#fff;--sage:#8FA98F;--sage-d:#6E8A6E;--sand:#D9C7A7;--line:#E8E2D8;--txt:#2E2E2C;--mut:#6E6A63}
 *{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui;background:var(--bg);color:var(--txt)}
@@ -139,7 +140,7 @@ body.anon [data-nav]{display:none}
 <section id="odkazy" class="hidden"><div class="card"><h2>Odkazy</h2><div class="row"><a class="btn2" style="text-decoration:none" href="https://facebook.com" target="_blank" rel="noopener">Facebook</a><a class="btn2" style="text-decoration:none" href="https://instagram.com" target="_blank" rel="noopener">Instagram</a><a class="btn2" style="text-decoration:none" href="https://youtube.com" target="_blank" rel="noopener">YouTube</a><a class="btn2" style="text-decoration:none" href="https://whatsapp.com" target="_blank" rel="noopener">WhatsApp</a></div>
 </div></section>
 </main>
-<p style="text-align:center;font-size:12px;color:#888;margin:20px 0">Verzia stránky: <b>S-2026-12-15-1</b></p>
+<p style="text-align:center;font-size:12px;color:#888;margin:20px 0">Verzia stránky: <b>S-2026-12-17-1</b></p>
 <div id="modalRoot"></div><div id="lightboxRoot"></div>
 <script>
 // ===== SUPABASE - BEZ KLUCOV V SUBORE =====
@@ -983,8 +984,8 @@ function fotoOtvor(i){
     return '<div style="padding:8px 0;border-bottom:1px solid #E8E2D8"><b>'+esc(kto)+'</b> <small style="color:#888">'+cas(k.created_at)+'</small>'+((moj||myRole==='Admin')?' <button class="btn2" style="padding:2px 8px;font-size:12px" onclick="fotoZmaz('+i+',\''+esc(k.id)+'\')">Zmazať</button>':'')+'<div style="white-space:pre-wrap">'+esc(k.text)+'</div></div>';}).join('')||'<p style="color:#888">Zatiaľ žiadny komentár.</p>';
   document.getElementById('modalRoot').innerHTML='<div class="modal" onclick="if(event.target===this)closeModal()"><div style="max-width:980px"><button class="x" onclick="closeModal()">×</button>'
     +'<div class="row" style="margin-bottom:8px"><button class="btn2" onclick="fotoMriezka()">← Späť na fotky</button>'+(i>0?'<button class="btn2" onclick="fotoOtvor('+(i-1)+')">‹</button>':'')+(i<FOTO.list.length-1?'<button class="btn2" onclick="fotoOtvor('+(i+1)+')">›</button>':'')+'<span style="align-self:center;font-size:13px;color:#888">'+(i+1)+' / '+FOTO.list.length+'</span></div>'
-    +'<img src="'+esc(fotoMini(f.id,1400))+'" alt="" style="max-width:100%;max-height:70vh;display:block;margin:0 auto;border-radius:8px">'
-    +'<h3>Komentáre ('+kk.length+')</h3>'+zoznam
+    +'<img src="'+esc(fotoMini(f.id,1400))+'" alt="Ak sa fotka nezobrazí, použi odkaz Otvoriť na Disku." style="max-width:100%;max-height:70vh;display:block;margin:0 auto;border-radius:8px">'
+    +'<p style="text-align:center;margin:6px 0"><a href="https://drive.google.com/file/d/'+esc(f.id)+'/view" target="_blank" rel="noopener">Otvoriť na Disku</a></p><h3>Komentáre ('+kk.length+')</h3>'+zoznam
     +'<label>Tvoj komentár (napríklad: na fotke vľavo som ja)</label><textarea id="fotoText" rows="3" maxlength="1000"></textarea>'
     +'<div class="row" style="margin-top:8px"><button class="btn" id="fotoBtn" onclick="fotoPridaj('+i+')">Pridať komentár</button></div><p id="fotoMsg2" style="font-size:13px"></p></div></div>';
 }
